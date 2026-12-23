@@ -110,6 +110,15 @@ string@https://discourse-cdn.com/assets/application-f59d2.br.js:1:27869`
     );
   });
 
+  test("long lines made of slashes are parsed quickly", function (assert) {
+    for (const start of ["", "/var/www/discourse/"]) {
+      const startedAt = performance.now();
+      parseBacktrace(`${start}${"a/".repeat(1500)}`);
+      const duration = performance.now() - startedAt;
+      assert.true(duration < 300, `took ${Math.round(duration)}ms`);
+    }
+  });
+
   test("Github links use commit sha", async function (assert) {
     const backtrace = `/var/www/discourse/lib/permalink_constraint.rb:6:in \`matches?'`;
     let env = [

@@ -141,7 +141,7 @@ function findGithubURL(line, shortenedLine, version) {
 
 function githubURLForGem(line) {
   const [, gemWithVersion, path, filename, lineNumber] =
-    line.match(/([^/]+)\/(.+\/)(.+):(\d+):.*/) || [];
+    line.match(/^\/?([^/]+)\/([^:]*\/)([^/:]+):(\d+):/) || [];
   if (!gemWithVersion) {
     return null;
   }
@@ -165,20 +165,9 @@ function githubURLForApp(line, version) {
   }
 
   const lineWithoutRoot = line.substring(appendSlash(match.path).length);
-  let path = "";
-  let filename;
-  let lineNumber;
-  let remaining;
-
-  if (lineWithoutRoot.includes("/")) {
-    [, path, filename, lineNumber, remaining] =
-      lineWithoutRoot.match(/(.+\/)(.+):(\d+)(:.*)/) || [];
-  } else {
-    [, filename, lineNumber, remaining] =
-      lineWithoutRoot.match(/(.+):(\d+)(:.*)/) || [];
-  }
-
-  if (!filename || !lineNumber || !remaining) {
+  const [, path = "", filename, lineNumber] =
+    lineWithoutRoot.match(/^([^:]*\/)?([^/:]+):(\d+):/) || [];
+  if (!filename) {
     return null;
   }
 

@@ -10,6 +10,7 @@
   - UX: Show the paths of files inside a Rails app relative to the root of the app in backtraces
   - FIX: Redact params with a sensitive name, such as `api_key` or `token`, at every nesting level and in the query strings of the URL and the referer; apply the `config.filter_parameters` of Rails apps
   - FIX: Scrub requests that have no `rack.input`, which is optional since Rack 3.1; on servers that omit it, such as Falcon, Logster stored cookies and the `Authorization` header, or failed to store the error
+  - FIX: Parse long backtrace lines in linear time; a crafted JavaScript error report could freeze the browser tab of anyone who opened it in the viewer
   - FIX: Keep nested params instead of replacing them with `null`, and trim params that exceed `max_env_bytes` instead of dropping all of them
   - FIX: Store errors raised by requests whose params cannot be parsed
   - FIX: Store reports whose message, backtrace or environment contains text that is not valid UTF-8

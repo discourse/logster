@@ -2,7 +2,7 @@ import Component from "@glimmer/component";
 import { fn, or } from "@ember/helper";
 import { on } from "@ember/modifier";
 import { action } from "@ember/object";
-import { tracked } from "@glimmer/tracking";
+import { cached, tracked } from "@glimmer/tracking";
 import BackTrace from "client-app/components/back-trace";
 import { foldLibraryLines, parseBacktrace } from "client-app/lib/backtrace";
 import { getLocalStorage, setLocalStorage } from "client-app/lib/utilities";
@@ -80,6 +80,7 @@ export default class MessageBacktrace extends Component {
     return this.args.message.exceptions || [];
   }
 
+  @cached
   get traces() {
     const { exceptions } = this;
     const { backtrace, env, title } = this.args.message;
