@@ -25,8 +25,14 @@ export function parseBacktrace(backtrace, env) {
     return [];
   }
 
+  const lines = backtrace.split("\n");
   const version = applicationVersion(env);
-  return backtrace.split("\n").map((line) => {
+  // the root of an app can change with every release, so other paths only
+  // belong to libraries when the backtrace also has lines of this release
+  const appRoot = appendSlash(Preload.get("root_dir"));
+  const isFromThisRelease = lines.some((line) => isInside(line, appRoot));
+
+  return lines.map((line) => {
     const text = displayLine(line);
     const [, path, file = text, call] =
       text.match(/^([^:]*\/)?([^/:]+:\d+)(.*)$/) || [];
@@ -36,14 +42,15 @@ export function parseBacktrace(backtrace, env) {
       file,
       call,
       url: findGithubURL(line, shortenLine(line), version),
-      isLibrary: isLibrary(line),
+      isLibrary:
+        isLibrary(line) || (isFromThisRelease && isOutsideApp(line, appRoot)),
     };
   });
 }
 
-// Splits lines into runs, where long runs of library lines can be folded. The
-// first line of an exception is never folded: it is where the error happened.
-// Those of a log call are in the logger itself.
+// Splits lines into runs and folds the long runs of library lines. The first
+// line of an exception is never folded, because the error happened there. The
+// first lines of a log call are in the logger, so they can be folded.
 export function foldLibraryLines(lines, { isLogCall = false } = {}) {
   if (lines.every((line) => line.isLibrary)) {
     return lines.length > 0 ? [{ lines, isFolded: false }] : [];
@@ -65,18 +72,19 @@ export function foldLibraryLines(lines, { isLogCall = false } = {}) {
   }));
 }
 
-function isLibrary(line) {
-  const gemsDir = Preload.get("gems_dir");
-  if ((gemsDir && line.startsWith(gemsDir)) || LIBRARY_LINE.test(line)) {
-    return true;
-  }
+function isInside(line, directory) {
+  return Boolean(directory) && line.startsWith(directory);
+}
 
-  const rootDir = Preload.get("root_dir");
-  return Boolean(
-    rootDir &&
-      line.startsWith("/") &&
-      !line.startsWith(appendSlash(rootDir)) &&
-      !projectDirectories().some(({ path }) => line.startsWith(path))
+function isLibrary(line) {
+  return isInside(line, Preload.get("gems_dir")) || LIBRARY_LINE.test(line);
+}
+
+function isOutsideApp(line, appRoot) {
+  return (
+    line.startsWith("/") &&
+    !isInside(line, appRoot) &&
+    !projectDirectories().some(({ path }) => line.startsWith(path))
   );
 }
 

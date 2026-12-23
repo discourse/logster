@@ -110,6 +110,34 @@ string@https://discourse-cdn.com/assets/application-f59d2.br.js:1:27869`
     );
   });
 
+  test("lines of an earlier release are not library lines", async function (assert) {
+    mutatePreload("root_dir", "/app/releases/2");
+    await renderBacktrace(
+      this,
+      ["a.rb:1", "b.rb:2", "c.rb:3", "d.rb:4"]
+        .map((line) => `/app/releases/1/lib/${line}:in 'call'`)
+        .concat("rack-3.2.9/lib/rack.rb:1:in 'call'", "bin/rails:4:in '<main>'")
+        .join("\n")
+    );
+
+    assert.dom(".backtrace-fold").doesNotExist();
+    assert.deepEqual(
+      findAll(".backtrace-line.library").map((line) => line.textContent.trim()),
+      ["rack-3.2.9/lib/rack.rb:1:in 'call'"]
+    );
+  });
+
+  test("lines outside the app are library lines", async function (assert) {
+    mutatePreload("root_dir", "/app/releases/2");
+    await renderBacktrace(
+      this,
+      "/app/releases/2/lib/a.rb:1:in 'call'\n/opt/tools/b.rb:2:in 'call'"
+    );
+
+    assert.dom(".backtrace-line.library").exists({ count: 1 });
+    assert.dom(".backtrace-line.library").includesText("/opt/tools/b.rb:2");
+  });
+
   test("long lines made of slashes are parsed quickly", function (assert) {
     for (const start of ["", "/var/www/discourse/"]) {
       const startedAt = performance.now();
