@@ -6,6 +6,7 @@
   - FIX: Scrub requests that have no `rack.input`, which is optional since Rack 3.1; on servers that omit it, such as Falcon, Logster stored cookies and the `Authorization` header, or failed to store the error
   - FIX: Keep nested params instead of replacing them with `null`, and trim params that exceed `max_env_bytes` instead of dropping all of them
   - FIX: Store errors raised by requests whose params cannot be parsed
+  - FIX: Store reports whose message, backtrace or environment contains text that is not valid UTF-8
 
 - 2026-10-20: 3.0.1
 

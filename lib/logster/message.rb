@@ -27,18 +27,17 @@ module Logster
                   :severity,
                   :progname,
                   :key,
-                  :backtrace,
                   :count,
                   :protected,
                   :first_timestamp,
                   :env_buffer
-    attr_reader :message, :env
+    attr_reader :message, :env, :backtrace
 
     def initialize(severity, progname, message, timestamp = nil, key = nil, count: 1)
       @timestamp = timestamp || get_timestamp
       @severity = severity
-      @progname = progname
-      @message = message
+      @progname = self.class.scrub_params(progname)
+      @message = self.class.scrub_params(message)
       @key = key || SecureRandom.hex
       @backtrace = nil
       @count = count || 1
@@ -86,6 +85,10 @@ module Logster
       msg.protected = parsed["protected"]
       msg.first_timestamp = parsed["first_timestamp"]
       msg
+    end
+
+    def backtrace=(backtrace)
+      @backtrace = self.class.scrub_params(backtrace)
     end
 
     def env=(env)
@@ -233,14 +236,13 @@ module Logster
 
     def self.scrub_params(params)
       if Array === params
-        params.map! { |p| scrub_params(p) }
-        params
+        params.map { |p| scrub_params(p) }
       elsif Hash === params
-        params.each { |k, v| params[k] = scrub_params(v) }
-        params
+        params.to_h { |k, v| [scrub_params(k), scrub_params(v)] }
       elsif String === params
-        scrubbed = params.scrub if !params.valid_encoding?
-        scrubbed || params
+        # binary strings always have a valid encoding, but JSON can't represent them
+        params = params.dup.force_encoding(Encoding::UTF_8) if params.encoding == Encoding::BINARY
+        params.valid_encoding? ? params : params.scrub
       else
         params
       end
