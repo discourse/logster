@@ -208,13 +208,31 @@ module Logster
       env.include?("rack.url_scheme") || env.include?("rack.input")
     end
 
+    # `env` is a copy. The app does not see the params that Rack parses here, so
+    # it must still be able to read the body.
     def self.request_params(env)
-      Rack::Request.new(env).params
-    rescue Rack::BadRequest
+      request = Rack::Request.new(env)
+      return request.params if !unread_form?(request)
+
+      input = env["rack.input"]
+      return request.GET if !input.respond_to?(:rewind)
+      return request.GET if input.respond_to?(:pos) && input.pos != 0
+
+      begin
+        request.params
+      ensure
+        input.rewind
+      end
+    rescue StandardError
       {}
     end
 
-    private_class_method :rack_request?, :request_params
+    def self.unread_form?(request)
+      request.env["rack.input"] && !request.env["rack.request.form_hash"] &&
+        !request.env["rack.request.form_error"] && (request.form_data? || request.parseable_data?)
+    end
+
+    private_class_method :rack_request?, :request_params, :unread_form?
 
     def <=>(other)
       time = self.timestamp <=> other.timestamp

@@ -182,6 +182,45 @@ class TestRequestEnv < Minitest::Test
     refute_includes(env.to_json, "hunter2")
   end
 
+  def test_requests_whose_body_cannot_be_read_are_still_reported
+    env =
+      report("/", method: "POST", input: "a=1") do |e|
+        e["HTTP_HOST"] = "example.com"
+        e["rack.input"].close
+      end
+
+    assert_equal("example.com", env["HTTP_HOST"])
+  end
+
+  def form(input)
+    Rack::MockRequest.env_for(
+      "/?b=2",
+      :method => "PUT",
+      "CONTENT_TYPE" => "application/x-www-form-urlencoded",
+    ).merge("rack.input" => input)
+  end
+
+  def test_leaves_the_body_of_the_request_to_the_app
+    env = form(StringIO.new("a=1"))
+
+    2.times do
+      reported = @store.report(Logger::WARN, "test", "message", env: env).env
+      assert_equal({ "a" => "1", "b" => "2" }, reported["params"])
+    end
+    assert_equal("a=1", env["rack.input"].read)
+  end
+
+  def test_does_not_read_a_body_that_it_cannot_restore
+    half_read = StringIO.new("a=1&c=3").tap { |input| input.read(4) }
+    stream = Class.new { def read(*) = raise("read the body") }.new
+
+    [half_read, stream].each do |input|
+      reported = @store.report(Logger::WARN, "test", "message", env: form(input)).env
+      assert_equal({ "b" => "2" }, reported["params"])
+    end
+    assert_equal("c=3", half_read.read)
+  end
+
   def require_parameter_filter
     require "active_support"
     require "active_support/parameter_filter"

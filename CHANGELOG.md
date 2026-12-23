@@ -12,7 +12,8 @@
   - FIX: Scrub requests that have no `rack.input`, which is optional since Rack 3.1; on servers that omit it, such as Falcon, Logster stored cookies and the `Authorization` header, or failed to store the error
   - FIX: Parse long backtrace lines in linear time; a crafted JavaScript error report could freeze the browser tab of anyone who opened it in the viewer
   - FIX: Keep nested params instead of replacing them with `null`, and trim params that exceed `max_env_bytes` instead of dropping all of them
-  - FIX: Store errors raised by requests whose params cannot be parsed
+  - FIX: Store errors raised by requests whose params cannot be read or parsed
+  - FIX: Leave the body of a request to the app when a message is logged before the app reads the params, which used to be empty in that case
   - FIX: Store reports whose message, backtrace or environment contains text that is not valid UTF-8
   - FIX: Store exceptions and other objects passed as the message of `Logster::Logger#add`
   - FIX: Store messages in Rails 8.0 apps that use json 3, Logster used to lose all of them

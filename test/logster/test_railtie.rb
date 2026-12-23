@@ -9,6 +9,11 @@ require_relative "../test_helper"
 
 Rails.application.routes.append do
   get "/warn", to: ->(_env) { [200, {}, [Rails.logger.warn("from a request").to_s]] }
+  put "/form",
+      to: ->(env) do
+        Rails.logger.warn("before the app reads the params")
+        [200, {}, [ActionDispatch::Request.new(env).params["a"].to_s]]
+      end
   get "/boom",
       to: ->(_env) do
         raise "connection lost"
@@ -34,6 +39,12 @@ class TestRailtie < Minitest::Test
 
     message = Logster.store.latest.find { |m| m.message == "from a request" }
     assert_equal "Firefox", message.env["HTTP_USER_AGENT"]
+  end
+
+  def test_logging_leaves_the_params_of_the_request_to_the_app
+    response = Rack::MockRequest.new(Rails.application).put("/form", params: { a: "1" })
+
+    assert_equal "1", response.body
   end
 
   def test_unhandled_exceptions_are_stored_with_their_causes
