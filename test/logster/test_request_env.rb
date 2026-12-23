@@ -33,16 +33,39 @@ class TestRequestEnv < Minitest::Test
       sig
       otp
       session_id
+      pass
+      passcode
+      pin
+      ssn
+      cvv
+      card_number
+      cardNumber
+      X-Amz-Signature
+      hmac
+      oauth_verifier
+      signingKey
+      userOtp
     ]
-    query = names.map { |name| "#{name}=hunter2" }.join("&")
 
-    params = report("/?#{query}")["params"]
+    names.each_slice(8) do |slice|
+      params = report("/?#{slice.map { |name| "#{name}=hunter2" }.join("&")}")["params"]
 
-    assert_equal(names.to_h { |name| [name, "[redacted]"] }, params)
+      assert_equal(slice.to_h { |name| [name, "[redacted]"] }, params)
+    end
   end
 
   def test_keeps_params_whose_name_only_resembles_a_sensitive_one
-    params = { "author" => "sam", "lessons" => "3", "keyword" => "ruby", "design" => "flat" }
+    params = {
+      "author" => "sam",
+      "lessons" => "3",
+      "keyword" => "ruby",
+      "design" => "flat",
+      "compass" => "north",
+      "pinned" => "true",
+      "className" => "big",
+      "card_brand" => "visa",
+      "number" => "7",
+    }
 
     assert_equal(params, report("/?#{Rack::Utils.build_query(params)}")["params"])
   end
@@ -109,6 +132,22 @@ class TestRequestEnv < Minitest::Test
     assert_includes(env["REQUEST_URI"], "bad%ZZname=1")
   end
 
+  def test_redacts_the_number_of_cards
+    env = report("/?card[number]=4111&card[brand]=visa&cards[][number]=4111")
+
+    assert_equal(
+      {
+        "card" => {
+          "number" => "[redacted]",
+          "brand" => "visa",
+        },
+        "cards" => [{ "number" => "[redacted]" }],
+      },
+      env["params"],
+    )
+    refute_includes(env["REQUEST_URI"], "4111")
+  end
+
   def test_requests_without_a_body_are_scrubbed_like_any_other
     env =
       report("/topics?token=hunter2") do |e|
@@ -143,13 +182,65 @@ class TestRequestEnv < Minitest::Test
     refute_includes(env.to_json, "hunter2")
   end
 
-  def test_applies_the_filters_configured_in_the_rails_app
-    begin
-      require "active_support"
-      require "active_support/parameter_filter"
-    rescue LoadError
-      skip "Active Support is not available"
+  def require_parameter_filter
+    require "active_support"
+    require "active_support/parameter_filter"
+  rescue LoadError
+    skip "Active Support is not available"
+  end
+
+  def test_filters_of_the_app_that_fail_do_not_lose_the_report
+    require_parameter_filter
+
+    fails_on_nil = ->(name, value) { value.replace("[custom]") if name == "code" }
+    env = report("/?code&page=2") { |e| e["action_dispatch.parameter_filter"] = [fails_on_nil] }
+
+    assert_equal({ "code" => "[redacted]", "page" => "[redacted]" }, env["params"])
+
+    needs_all_params = ->(name, value, params) do
+      value.replace("[custom]") if name == "code" && params.fetch("page")
     end
+    env =
+      report("/?code=hunter2&page=2") do |e|
+        e["action_dispatch.parameter_filter"] = [needs_all_params]
+      end
+
+    assert_equal({ "code" => "[custom]", "page" => "2" }, env["params"])
+    assert_equal("/?code=[redacted]&page=2", env["REQUEST_URI"])
+  end
+
+  def test_filters_of_the_app_match_names_in_any_script
+    require_parameter_filter
+
+    env =
+      report("/?contrase\xC3\xB1a%ZZ=hunter2".b) do |e|
+        e["QUERY_STRING"] = ""
+        e["action_dispatch.parameter_filter"] = [:contraseña]
+      end
+
+    refute_includes(env["REQUEST_URI"], "hunter2")
+  end
+
+  def test_filters_of_the_app_apply_to_nested_names_in_urls
+    require_parameter_filter
+
+    env =
+      report("/?user[zip]=hunter2&user[city]=Paris&items[][code]=hunter2&[]=1") do |e|
+        e["QUERY_STRING"] = ""
+        e["action_dispatch.parameter_filter"] = ["user.zip", /\Acode\z/]
+      end
+
+    assert_equal(
+      "/?user[zip]=[redacted]&user[city]=Paris&items[][code]=[redacted]&[]=1",
+      env["REQUEST_URI"],
+    )
+
+    deep = "/?a#{"[b]" * 20_000}=1"
+    assert_equal(deep, Logster::ParameterFilter.new([:zip]).filter_url(deep))
+  end
+
+  def test_applies_the_filters_configured_in_the_rails_app
+    require_parameter_filter
 
     env =
       report("/?login_code=hunter2&card[number]=hunter2&card[brand]=visa&iban=hunter2") do |e|

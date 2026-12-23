@@ -108,7 +108,9 @@ The exceptions of a message use about 4 KB at most, in addition to `maximum_mess
 
 For web requests, Logster stores the request params, the URL, the referer and a short list of headers. Cookies, the `Authorization` header and the session are never stored.
 
-Logster replaces the value of a param with `[redacted]` when the name of the param looks sensitive, for example `password`, `api_key` or `token`. This applies to nested params and to the query strings of the URL and the referer. In a Rails app, Logster also applies the filters in `config.filter_parameters`, so add the params that are specific to your app there.
+Logster replaces the value of a param with `[redacted]` when the name of the param looks sensitive, for example `password`, `api_key` or `token`. This applies to nested params and to the query strings of the URL and the referer. In a Rails app, Logster also applies the filters in `config.filter_parameters`, so add the params that are specific to your app there. If one of these filters raises an error, Logster redacts all the params of the request.
+
+Versions up to 3.0.1 did not store nested params. If your app has nested params with private data, such as `user[birth_date]`, check that your filters cover them.
 
 Logster does not redact:
 
