@@ -2,6 +2,7 @@ import { module, test } from "qunit";
 import { setupRenderingTest } from "ember-qunit";
 import {
   click,
+  find,
   findAll,
   render,
   select,
@@ -179,6 +180,25 @@ module("Integration | Component | message-info", function (hooks) {
     this.set("actionsInMenu", false);
     assert.dom(".message-actions button.expand").doesNotExist();
     assert.dom(".message-actions button").exists({ count: 4 });
+  });
+
+  test("opens the menu upwards when there is no room below", async function (assert) {
+    this.set("message", message);
+    await render(
+      hbs`<MessageInfo @currentMessage={{this.message}} @actionsInMenu={{true}} />`
+    );
+    const button = find(".message-actions button.expand");
+
+    button.click();
+    await settled();
+    assert.dom(".actions-menu").doesNotHaveClass("opens-up");
+    button.click();
+    await settled();
+
+    find(".message-info").style.marginTop = `${window.innerHeight * 2}px`;
+    button.click();
+    await settled();
+    assert.dom(".actions-menu").hasClass("opens-up");
   });
 
   test("shows the severity", async function (assert) {

@@ -154,6 +154,21 @@ module("Integration | Component | message-backtrace", function (hooks) {
       .hasText("Only the first 10 exceptions of a chain are stored.");
   });
 
+  test("All lines opens the exceptions that were closed", async function (assert) {
+    await renderMessage(this, {
+      exceptions: Array.from({ length: 5 }, (_, i) => ({
+        class: `Error${i}`,
+        message: "failed",
+        backtrace: `app/${i}.rb:1`,
+      })),
+    });
+    findAll(".trace > details")[0].open = false;
+
+    await click(".segmented button:last-child");
+
+    assert.true(findAll(".trace > details").every((details) => details.open));
+  });
+
   test("only shows the backtrace of messages without exceptions", async function (assert) {
     await renderMessage(this, {});
 

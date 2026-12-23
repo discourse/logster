@@ -739,6 +739,11 @@ body.mobile #bottom-panel {
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
 }
 
+.actions-menu.opens-up {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+
 .actions-menu .btn {
   justify-content: flex-start;
   height: 34px;
@@ -1189,13 +1194,13 @@ a.line-file:hover {
   padding-bottom: 0;
 }
 
-#bottom-panel.full .message-header {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-}
-
 @media (min-width: 871px) {
+  #bottom-panel.full .message-header {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+
   .message-error {
     flex: 1;
     min-width: 0;

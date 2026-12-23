@@ -131,14 +131,17 @@ export default class MessageBacktrace extends Component {
     return traces;
   }
 
-  // The nodes, each in its parent. A new key resets which ones are open when
-  // showing another message.
+  // Nests each node in its parent. The key makes Ember render new nodes for
+  // another message or another choice of lines, so that the ones that were
+  // opened or closed by hand start over.
   get trees() {
     const tree = this.traces.reduceRight(
       (child, trace) => ({ ...trace, child }),
       null
     );
-    return tree ? [{ ...tree, key: this.args.message.key }] : [];
+    return tree
+      ? [{ ...tree, key: `${this.args.message.key} ${this.showAll}` }]
+      : [];
   }
 
   get isCut() {
