@@ -8,6 +8,7 @@
   - FIX: Store errors raised by requests whose params cannot be parsed
   - FIX: Store reports whose message, backtrace or environment contains text that is not valid UTF-8
   - FIX: Store exceptions and other objects passed as the message of `Logster::Logger#add`
+  - FIX: Attach the request to log messages when `enable_js_error_reporting` is disabled before Rails initializes
 
 - 2026-10-20: 3.0.1
 

@@ -32,9 +32,7 @@ module Logster::Rails
       return if !Logster.config.environments.include?(Rails.env.to_sym)
       return unless logster_enabled?
 
-      if Logster.config.enable_js_error_reporting
-        app.middleware.insert_before ActionDispatch::ShowExceptions, Logster::Middleware::Reporter
-      end
+      app.middleware.insert_before ActionDispatch::ShowExceptions, Logster::Middleware::Reporter
 
       app.middleware.insert_before ActionDispatch::DebugExceptions,
                                    Logster::Middleware::DebugExceptions,
