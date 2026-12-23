@@ -4,7 +4,6 @@ source "https://rubygems.org"
 
 group :test do
   gem "rails", "~> 8.0.0"
-  gem "json", "~> 2.0" # Rails 8.0 calls JSON.generate with an option that json 3 removed
 end
 
 gemspec path: "../"

@@ -46,6 +46,14 @@ class TestRailtie < Minitest::Test
     assert_nil message.exceptions.first["backtrace"]
   end
 
+  def test_times_in_the_environment_are_stored_as_iso8601
+    Logster.store.clear_all
+    Logster.logger.add_with_opts(Logger::WARN, "a job", nil, env: { "at" => Time.utc(2026, 1, 2) })
+
+    message = Logster.store.latest.find { |m| m.message == "a job" }
+    assert_equal "2026-01-02T00:00:00.000Z", message.env["at"]
+  end
+
   def test_viewer_knows_the_root_of_the_app
     ENV["LOGSTER_ENV"] = "development"
 

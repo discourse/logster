@@ -15,6 +15,7 @@
   - FIX: Store errors raised by requests whose params cannot be parsed
   - FIX: Store reports whose message, backtrace or environment contains text that is not valid UTF-8
   - FIX: Store exceptions and other objects passed as the message of `Logster::Logger#add`
+  - FIX: Store messages in Rails 8.0 apps that use json 3, Logster used to lose all of them
   - FIX: Attach the request to log messages when `enable_js_error_reporting` is disabled before Rails initializes
   - FIX: Keep protected messages when clearing the log after a protected message was deleted or solved; clearing used to fail and delete all of them
 

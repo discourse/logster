@@ -635,8 +635,15 @@ module Logster
     def push_env(message_key, env, redis: @redis)
       prefixed = env_prefix(message_key)
       env = [env] unless Array === env
-      redis.lpush(prefixed, env.map(&:to_json).reverse)
+      redis.lpush(prefixed, env.map { |e| env_to_json(e) }.reverse)
       redis.ltrim(prefixed, 0, Logster.config.max_env_count_per_message - 1)
+    end
+
+    def env_to_json(env)
+      env.to_json
+    rescue ArgumentError
+      # `to_json` in Rails 8.0 passes an option that json 3 removed
+      JSON.generate(env.as_json)
     end
 
     def delete_env(message_key, redis: @redis)
