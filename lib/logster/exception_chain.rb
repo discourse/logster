@@ -29,14 +29,16 @@ module Logster
         end
 
       limit_size(Message.scrub_params(descriptions))
-    rescue StandardError => e
-      # apps can override any method of an exception, that must not lose the report
+    rescue StandardError, ScriptError => e
+      # apps can override the methods of an exception, and an error in one of
+      # them must not lose the report
       [{ "class" => exception.class.to_s, "message" => "[details unavailable: #{e.class}]" }]
     end
 
     def self.causes(exception)
       chain = []
-      while exception && chain.size < MAX_EXCEPTIONS && chain.none? { |e| e.equal?(exception) }
+      while ::Exception === exception && chain.size < MAX_EXCEPTIONS &&
+              chain.none? { |e| e.equal?(exception) }
         chain << exception
         exception = exception.cause
       end
@@ -71,7 +73,13 @@ module Logster
       # adds the "Did you mean?" and code snippet hints to the message
       message = exception.detailed_message(highlight: false)
       Message.scrub_params(message).sub(" (#{exception.class})", "")
-    rescue StandardError => e
+    rescue StandardError, ScriptError
+      plain_message_of(exception)
+    end
+
+    def self.plain_message_of(exception)
+      Message.scrub_params(exception.message.to_s)
+    rescue StandardError, ScriptError => e
       "[message unavailable: #{e.class}]"
     end
 
@@ -105,6 +113,7 @@ module Logster
                          :describe_one,
                          :location,
                          :message_of,
+                         :plain_message_of,
                          :limit_size,
                          :truncate,
                          :truncate_frames

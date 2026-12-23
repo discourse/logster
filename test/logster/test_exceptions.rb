@@ -239,6 +239,34 @@ class TestExceptions < Minitest::Test
     assert_equal("[details unavailable: RuntimeError]", stored["exceptions"].first["message"])
   end
 
+  def test_exceptions_that_raise_a_script_error_are_still_stored
+    unfinished = Class.new(StandardError) { def message = raise(NotImplementedError) }
+    unfinished.define_method(:detailed_message) { |**| raise NotImplementedError }
+    begin
+      raise unfinished
+    rescue StandardError
+      @logger.error("failed")
+    end
+
+    assert_equal("failed", stored["message"])
+    assert_equal(1, stored["exceptions"].size)
+
+    unfinished = Class.new(StandardError) { def cause = raise(NotImplementedError) }
+    @logger.add_with_opts(Logger::ERROR, "failed again", nil, exception: unfinished.new)
+
+    assert_equal("failed again", stored["message"])
+  end
+
+  def test_exceptions_with_unusual_methods_keep_their_message
+    odd_cause = Class.new(StandardError) { def cause = "a string" }
+    old_signature = Class.new(StandardError) { def detailed_message = "without keywords" }
+
+    [odd_cause, old_signature].each do |error|
+      @logger.add_with_opts(Logger::ERROR, "failed", nil, exception: error.new("connection lost"))
+      assert_equal(["connection lost"], stored["exceptions"].map { |e| e["message"] })
+    end
+  end
+
   def test_exceptions_containing_binary_text_can_be_serialized
     @logger.error(rescued { publish("caf\xC3\xA9 \xE9".b) })
 
