@@ -182,6 +182,23 @@ class TestRequestEnv < Minitest::Test
     refute_includes(env.to_json, "hunter2")
   end
 
+  def report_part(charset, value)
+    body = +"--B\r\nContent-Disposition: form-data; name=\"title\"\r\n"
+    body << "Content-Type: text/plain; charset=#{charset}\r\n\r\n"
+    body = "#{body}".b << value.b << "\r\n--B--\r\n".b
+
+    type = "multipart/form-data; boundary=B"
+    report("/", :method => "PUT", :input => body, "CONTENT_TYPE" => type) do |e|
+      e["HTTP_HOST"] = "example.com"
+    end
+  end
+
+  def test_requests_with_text_in_another_encoding_are_still_reported
+    assert_equal("café", report_part("windows-1252", "caf\xE9")["params"]["title"])
+    assert_equal("caf\uFFFD", report_part("windows-1252", "caf\x81")["params"]["title"])
+    assert_equal("example.com", report_part("utf-16", "ab")["HTTP_HOST"])
+  end
+
   def test_requests_whose_body_cannot_be_read_are_still_reported
     env =
       report("/", method: "POST", input: "a=1") do |e|

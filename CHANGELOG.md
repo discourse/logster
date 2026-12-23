@@ -14,7 +14,7 @@
   - FIX: Keep nested params instead of replacing them with `null`, and trim params that exceed `max_env_bytes` instead of dropping all of them
   - FIX: Store errors raised by requests whose params cannot be read or parsed
   - FIX: Leave the body of a request to the app when a message is logged before the app reads the params, which used to be empty in that case
-  - FIX: Store reports whose message, backtrace or environment contains text that is not valid UTF-8
+  - FIX: Store reports whose message, backtrace or environment contains invalid text or text in another encoding than UTF-8
   - FIX: Store exceptions and other objects passed as the message of `Logster::Logger#add`
   - FIX: Store messages in Rails 8.0 apps that use json 3, Logster used to lose all of them
   - FIX: Attach the request to log messages when `enable_js_error_reporting` is disabled before Rails initializes

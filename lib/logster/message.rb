@@ -262,13 +262,25 @@ module Logster
       elsif Hash === params
         params.to_h { |k, v| [scrub_params(k), scrub_params(v)] }
       elsif String === params
-        # binary strings always have a valid encoding, but JSON can't represent them
-        params = params.dup.force_encoding(Encoding::UTF_8) if params.encoding == Encoding::BINARY
+        params = to_utf8(params) if params.encoding != Encoding::UTF_8 && !params.ascii_only?
         params.valid_encoding? ? params : params.scrub
       else
         params
       end
     end
+
+    def self.to_utf8(text)
+      # binary strings always have a valid encoding, but JSON can't represent them
+      return text.dup.force_encoding(Encoding::UTF_8) if text.encoding == Encoding::BINARY
+
+      text.encode(Encoding::UTF_8)
+    rescue Encoding::ConverterNotFoundError
+      text.dup.force_encoding(Encoding::UTF_8)
+    rescue EncodingError
+      text.scrub.encode(Encoding::UTF_8, invalid: :replace, undef: :replace)
+    end
+
+    private_class_method :to_utf8
 
     def drop_redundant_envs(limit)
       env.slice!(limit..-1) if Array === env

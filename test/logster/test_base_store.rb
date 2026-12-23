@@ -222,14 +222,18 @@ class TestBaseStore < Minitest::Test
       "caf\xC3\xA9".b => "café",
       "caf\xE9".b => "caf\uFFFD",
       "caf\xE9" => "caf\uFFFD",
+      "caf\xE9".dup.force_encoding("windows-1252") => "café",
+      "caf\x81".dup.force_encoding("windows-1252") => "caf\uFFFD",
+      "café".encode("utf-16le") => "café",
+      "caf+AOk-".dup.force_encoding("utf-7") => "caf+AOk-",
     }.each do |text, stored|
       env = { "nested" => [{ text => text }] }.freeze
 
-      message = @store.report(Logger::WARN, text, "got #{text}", backtrace: text, env: env)
+      message = @store.report(Logger::WARN, text, text, backtrace: text, env: env)
       json = JSON.parse(message.to_json)
 
       assert_equal(stored, json["progname"])
-      assert_equal("got #{stored}", json["message"])
+      assert_equal(stored, json["message"])
       assert_equal(stored, json["backtrace"])
       assert_equal([{ stored => stored }], json["env"]["nested"])
       assert_equal([{ text => text }], env["nested"])
