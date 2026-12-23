@@ -32,14 +32,36 @@ export default class Message extends EmberObject {
     return message;
   }
 
+  // The environment of each stored occurrence, from the latest to the oldest.
+  // Messages that occurred once store a single object instead of a list.
+  get events() {
+    const events = Array.isArray(this.env) ? this.env : [this.env];
+    return events.filter((event) => event && Object.keys(event).length > 0);
+  }
+
+  get title() {
+    const [firstLine] = this.message.trim().split("\n");
+    return firstLine.length > this.MAX_LEN
+      ? `${firstLine.slice(0, this.MAX_LEN)}…`
+      : firstLine;
+  }
+
+  // The full message, unless the title and the backtrace already show all of it.
+  // Rails errors repeat a part of their backtrace in the message.
+  get details() {
+    const [firstLine, ...lines] = this.message.trim().split("\n");
+    const backtrace = new Set(this.backtrace?.split("\n"));
+    const isRepeated =
+      firstLine === this.title &&
+      lines.every((line) => !line.trim() || backtrace.has(line));
+    return isRepeated ? null : this.message;
+  }
+
   get canSolve() {
-    const appVersion = Array.isArray(this.env)
-      ? this.env
-          .map((e) => e.application_version)
-          .filter(Boolean)
-          .join("")
-      : this.env && this.env.application_version;
-    return appVersion && this.backtrace && this.backtrace.length > 0;
+    return (
+      this.events.some((event) => event.application_version) &&
+      this.backtrace?.length > 0
+    );
   }
 
   @computed("severity")
@@ -100,9 +122,8 @@ export default class Message extends EmberObject {
     }
   }
 
-  async fetchEnv() {
-    const env = await ajax(`/fetch-env/${this.key}.json`);
-    this.set("env", env);
+  loadEnv() {
+    return ajax(`/fetch-env/${this.key}.json`);
   }
 
   expand() {

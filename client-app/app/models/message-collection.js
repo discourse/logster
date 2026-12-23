@@ -12,7 +12,6 @@ export default class MessageCollection extends EmberObject {
   total = 0;
   rows = A();
   currentRow = null;
-  currentTab = null;
   currentEnvPosition = 0;
   currentGroupedMessagesPosition = 0;
   search = "";
@@ -80,6 +79,7 @@ export default class MessageCollection extends EmberObject {
   }
 
   selectRow(row, opts = {}) {
+    const previousMessage = this.currentMessage;
     const old = this.currentRow;
     if (old) {
       old.set("selected", false);
@@ -92,45 +92,66 @@ export default class MessageCollection extends EmberObject {
       currentRow: row,
       loadingEnv: false,
       currentGroupedMessagesPosition,
-      currentEnvPosition: 0,
     });
     if (shouldRefresh) {
       this.notifyPropertyChange("currentGroupedMessagesPosition");
     }
-    const forceFetchEnv = this.currentMessage && !this.currentMessage.env;
-    this.fetchEnv({ force: forceFetchEnv });
-  }
 
-  tabChanged(newTab) {
-    this.setProperties({
-      currentTab: newTab,
-      loadingEnv: false,
-    });
-    this.fetchEnv();
+    const message = this.currentMessage;
+    if (
+      message &&
+      message !== previousMessage &&
+      message.key === previousMessage?.key
+    ) {
+      // the message occurred again: keep showing its events until the new ones load
+      message.env ||= previousMessage.env;
+      this.fetchEnv();
+    } else {
+      this.set("currentEnvPosition", 0);
+      this.fetchMissingEnv();
+    }
   }
 
   groupedMessageChanged(newPosition) {
     this.setProperties({
       currentGroupedMessagesPosition: newPosition,
       currentEnvPosition: 0,
+      loadingEnv: false,
     });
-    const forceFetchEnv = this.currentMessage && !this.currentMessage.env;
-    this.fetchEnv({ force: forceFetchEnv });
+    this.fetchMissingEnv();
   }
 
   envChanged(newPosition) {
     this.set("currentEnvPosition", newPosition);
-    this.fetchEnv();
   }
 
-  fetchEnv(opts = {}) {
+  fetchMissingEnv() {
+    if (this.currentMessage && !this.currentMessage.env) {
+      return this.fetchEnv();
+    }
+  }
+
+  async fetchEnv() {
     const message = this.currentMessage;
-    if (
-      opts["force"] ||
-      (message && !message.env && this.currentTab === "env")
-    ) {
-      this.set("loadingEnv", true);
-      return message.fetchEnv().finally(() => this.set("loadingEnv", false));
+    this.set("loadingEnv", true);
+
+    try {
+      const env = await message.loadEnv();
+      const position = this.currentEnvPosition;
+      const viewed = JSON.stringify(message.events[position]);
+      message.set("env", env);
+
+      // new events move the older ones down the list, stay on the one being viewed
+      if (message === this.currentMessage && position > 0) {
+        const newPosition = message.events.findIndex(
+          (event) => JSON.stringify(event) === viewed
+        );
+        this.set("currentEnvPosition", Math.max(0, newPosition));
+      }
+    } finally {
+      if (message === this.currentMessage) {
+        this.set("loadingEnv", false);
+      }
     }
   }
 

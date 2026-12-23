@@ -60,7 +60,7 @@ Logster can be configured using `Logster.config`:
 
 - `Logster.config.allow_grouping` : Enable grouping of similar messages into one messages with an array of `env` of the grouped messages. Similar messages are messages that have identical backtraces, severity and log message.
 
-- `Logster.config.maximum_message_length` : set a maximum length for log messages that are shown inside the `info` tab and in the message rows in the UI. Messages that exceed the specified length will be truncated and an ellipsis will be appended to indicate that the message has been truncated. Default value is 2000.
+- `Logster.config.maximum_message_length` : set a maximum length for log messages that are shown in the message panel and in the message rows in the UI. Messages that exceed the specified length will be truncated and an ellipsis will be appended to indicate that the message has been truncated. Default value is 2000.
 
 - `Logster.config.maximum_message_size_bytes` : set a maximum size for message objects. Default value is 10,000. If a message size exceeds this limit, Logster will first remove all occurrences of `gems_dir` (more on this config below) from the backtrace and computes the size again; if the message is still above the limit, Logster will remove as many as character as needed from the backtrace to bring the size below the limit. It's discouraged to set this config to a really low value (e.g. less than 2000) because a message needs a minimum amount of data in order to make sense (the minimum amount varies per message), so the closer the limit is to the minimum amount of space needed, the more of the backtrace will be removed. Keep this in mind when tweaking this config.
 
@@ -68,7 +68,9 @@ Logster can be configured using `Logster.config`:
 
 - `Logster.config.max_env_count_per_message` : default value is 50. Logster can merge messages that have the same backtrace, severity and log message into one grouping message that have many `env` hashes. This config specifies the maximum number of `env` hashes a grouping message is allowed to keep. If this limit is reached and a new similar message is created and it needs to be merged, Logster will remove the oldest `env` hash from the grouping message and adds the new one.
 
-- `Logster.config.project_directories` : This should be an array of hashes that map paths on the local filesystem to GitHub repository URLs. If this feature is enabled, Logster will parse backtraces and try to construct a GitHub URL to the exact file and line number for each line in the backtrace. For a Rails app, the config may look like this: `Logster.config.project_directories = [{ path: Rails.root.to_s, url: "https://github.com/<your_org>/<your_repo>" }]`. The GitHub links that are constructed will use the `master` branch. If you want Logster to use the `application_version` attribute from the `env` tab so that the GitHub links point to the exact version of the app when the log message is created, add `main_app: true` key to the hash.
+- `Logster.config.env_expandable_keys` : an array of `env` keys. Default value is `[]`. For a message that occurred several times, the viewer shows how often each version, server, site and URL occurs in the stored `env` hashes. It does the same for the keys in this array.
+
+- `Logster.config.project_directories` : This should be an array of hashes that map paths on the local filesystem to GitHub repository URLs. If this feature is enabled, Logster will parse backtraces and try to construct a GitHub URL to the exact file and line number for each line in the backtrace. For a Rails app, the config may look like this: `Logster.config.project_directories = [{ path: Rails.root.to_s, url: "https://github.com/<your_org>/<your_repo>" }]`. The GitHub links that are constructed will use the `master` branch. If you want Logster to use the `application_version` attribute from the `env` so that the GitHub links point to the exact version of the app when the log message is created, add `main_app: true` key to the hash.
 
 - `Logster.config.enable_backtrace_links` : Enable/disable the backtrace links feature.
 
@@ -80,7 +82,7 @@ Logster can be configured using `Logster.config`:
 
 ### Exceptions
 
-Logster stores the class, the message and the causes of an exception, and shows them above the backtrace. It finds the exception in one of these places, in this order:
+Logster stores the class, the message and the causes of an exception, and shows them as a tree, each above its cause and with its own backtrace. It finds the exception in one of these places, in this order:
 
 1. The `exception` option of `add_with_opts`.
 2. An exception that is logged directly, as in `logger.error(e)`.

@@ -1,6 +1,8 @@
 import { module, test } from "qunit";
+import { settled } from "@ember/test-helpers";
 import sinon from "sinon";
 import Group from "client-app/models/group";
+import Message from "client-app/models/message";
 import MessageCollection from "client-app/models/message-collection";
 
 module("Unit | Model | message collection", function () {
@@ -40,5 +42,62 @@ module("Unit | Model | message collection", function () {
     });
 
     assert.strictEqual(collection.findEquivalentMessageIndex(replacementGroup), 1);
+  });
+
+  function deferEnv(message) {
+    let resolve;
+    sinon.stub(message, "loadEnv").returns(new Promise((r) => (resolve = r)));
+    return resolve;
+  }
+
+  test("keeps the viewed event when the message occurs again", async function (assert) {
+    const event = (time) => ({ time });
+    const old = Message.create({ key: "a", env: [event(2), event(1)] });
+    const updated = Message.create({ key: "a" });
+    const collection = MessageCollection.create();
+    collection.selectRow(old);
+    collection.envChanged(1);
+
+    const resolve = deferEnv(updated);
+    collection.selectRow(updated);
+    assert.deepEqual(
+      updated.events,
+      [event(2), event(1)],
+      "the known events stay while the new ones load"
+    );
+
+    resolve([event(3), event(2), event(1)]);
+    await settled();
+    assert.strictEqual(collection.currentEnvPosition, 2);
+    assert.deepEqual(updated.events[2], event(1));
+  });
+
+  test("starts at the latest event of another message", function (assert) {
+    const collection = MessageCollection.create();
+    collection.selectRow(Message.create({ key: "a", env: [{ a: 1 }, { a: 2 }] }));
+    collection.envChanged(1);
+    collection.selectRow(Message.create({ key: "b", env: [{ b: 1 }, { b: 2 }] }));
+
+    assert.strictEqual(collection.currentEnvPosition, 0);
+  });
+
+  test("stops loading when moving on to a message that is already loaded", async function (assert) {
+    const group = Group.create({
+      group: true,
+      regex: "/timeout/",
+      messages: [{ key: "one" }, { key: "two", env: {} }],
+    });
+    const collection = MessageCollection.create();
+    const resolve = deferEnv(group.messages[0]);
+    collection.selectRow(group);
+    assert.true(collection.loadingEnv);
+
+    collection.groupedMessageChanged(1);
+    assert.false(collection.loadingEnv);
+
+    resolve({ a: 1 });
+    await settled();
+    assert.deepEqual(group.messages[0].env, { a: 1 });
+    assert.false(collection.loadingEnv);
   });
 });

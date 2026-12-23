@@ -69,7 +69,12 @@ export default class ActionsMenu extends Component {
       {{/if}}
 
       {{#if @showShare}}
-        <button class="share btn" type="button" {{on "click" @share}}>
+        <button
+          class="share btn"
+          type="button"
+          title="Share"
+          {{on "click" @share}}
+        >
           <FaIcon @icon="share" />
           <span>Share</span>
         </button>

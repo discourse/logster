@@ -2,7 +2,10 @@
 
 - Unreleased
 
-  - FEATURE: Store the class, the message and the causes of exceptions, and show them above the backtrace; messages logged while an exception is being handled include that exception, pass `exception: nil` to `add_with_opts` to leave it out
+  - FEATURE: Store the class, the message and the causes of exceptions, and show them as a tree, each above its cause and with its own backtrace; messages logged while an exception is being handled include that exception, pass `exception: nil` to `add_with_opts` to leave it out
+  - UX: Show the message, its backtrace and its environment in one panel instead of three tabs; for messages that occurred several times, pick an event by its time and request, and see how often each version, server, site and URL occurs
+  - UX: Refresh the look of the viewer, in light and dark mode and on phones; backtraces fold the lines of libraries and link file names to GitHub, choose "All lines" to unfold them
+  - UX: Keep showing the same event when new events of the selected message arrive
   - UX: Show the paths of files inside a Rails app relative to the root of the app in backtraces
   - FIX: Redact params with a sensitive name, such as `api_key` or `token`, at every nesting level and in the query strings of the URL and the referer; apply the `config.filter_parameters` of Rails apps
   - FIX: Scrub requests that have no `rack.input`, which is optional since Rack 3.1; on servers that omit it, such as Falcon, Logster stored cookies and the `Authorization` header, or failed to store the error

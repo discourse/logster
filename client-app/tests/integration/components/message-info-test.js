@@ -1,8 +1,16 @@
 import { module, test } from "qunit";
 import { setupRenderingTest } from "ember-qunit";
-import { click, find, findAll, render, settled } from "@ember/test-helpers";
+import {
+  click,
+  findAll,
+  render,
+  select,
+  settled,
+} from "@ember/test-helpers";
 import { hbs } from "ember-cli-htmlbars";
+import Group from "client-app/models/group";
 import Message from "client-app/models/message";
+import { mutatePreload, uninitialize } from "client-app/lib/preload";
 import sinon from "sinon";
 
 const backtrace = "test backtrace:26";
@@ -17,108 +25,180 @@ const message = Message.create({
 module("Integration | Component | message-info", function (hooks) {
   setupRenderingTest(hooks);
 
-  test("it renders", async function (assert) {
-    const callback = (newPosition) =>
-      this.set("currentEnvPosition", newPosition);
-    this.setProperties({
-      actionsInMenu: true,
-      showTitle: false,
-      envPosition: 0,
-      message,
-      callback,
-    });
+  hooks.afterEach(() => uninitialize());
 
+  test("shows the error, its backtrace and the environment together", async function (assert) {
+    this.set("message", message);
+    await render(hbs`<MessageInfo @currentMessage={{this.message}} />`);
+
+    assert.dom(".message-title").hasText(messageTitle);
+    assert.dom(".message-text").doesNotExist("the title is not repeated");
+    assert.dom(".message-backtrace").hasText(`Backtrace ${backtrace}`);
+    assert.dom(".event-env .env-table tr").exists({ count: 2 });
+    assert.dom(".event-env .env-table tr").hasText("c cc");
+    assert.dom(".nav-select").doesNotExist("there is a single event");
+    assert.dom(".event-tags").doesNotExist();
+    assert.dom(".message-count").doesNotExist();
+    assert.dom(".group-bar").doesNotExist();
+  });
+
+  test("keeps the parts of the message that the title and backtrace do not show", async function (assert) {
+    const longLine = "x".repeat(300);
+    this.set(
+      "message",
+      Message.create({ backtrace, message: `RuntimeError (boom)\n${backtrace}` })
+    );
+    await render(hbs`<MessageInfo @currentMessage={{this.message}} />`);
+    assert.dom(".message-title").hasText("RuntimeError (boom)");
+    assert.dom(".message-text").doesNotExist();
+
+    this.set("message", Message.create({ backtrace, message: "one\ntwo" }));
+    await settled();
+    assert.dom(".message-text pre").hasText("one two");
+
+    this.set("message", Message.create({ backtrace, message: longLine }));
+    await settled();
+    assert.dom(".message-title").hasText(`${"x".repeat(200)}…`);
+    assert.dom(".message-text pre").hasText(longLine);
+  });
+
+  test("says when a message has no backtrace", async function (assert) {
+    this.set("message", Message.create({ message: messageTitle, backtrace: "" }));
+    await render(hbs`<MessageInfo @currentMessage={{this.message}} />`);
+
+    assert.dom(".message-title").hasText(messageTitle);
+    assert
+      .dom(".message-backtrace .placeholder")
+      .hasText("No backtrace was stored for this message.");
+  });
+
+  test("browses the events of a message", async function (assert) {
+    this.setProperties({
+      message: Message.create({
+        backtrace,
+        message: messageTitle,
+        count: 7,
+        first_timestamp: 1,
+        timestamp: 3,
+        env: [
+          {
+            hostname: "web-1",
+            HTTP_HOST: "forum.example.com",
+            REQUEST_METHOD: "GET",
+            REQUEST_URI: "/new",
+          },
+          { hostname: "web-2", REQUEST_METHOD: "POST", REQUEST_URI: "/old" },
+        ],
+      }),
+      position: 0,
+      navigate: (position) => this.set("position", position),
+    });
+    await render(hbs`<MessageInfo
+      @currentMessage={{this.message}}
+      @currentEnvPosition={{this.position}}
+      @envChangedAction={{this.navigate}}
+    />`);
+
+    assert.dom(".message-count").hasText("7 events");
+    assert.dom(".event-breakdown h3").hasText("In the latest 2 events");
+    assert.dom(".nav-select option:checked").hasText("1 of 2 · GET /new");
+    assert.dom(".request-method").hasText("GET");
+    assert.dom(".request-url").hasText("forum.example.com/new");
+
+    await click("[title='Older event']");
+    assert.dom(".request-method").hasText("POST");
+    assert.dom(".request-url").hasText("/old");
+    assert.dom(".event-tag-value.current").hasText("web-2 50%");
+    assert.dom(".event-env").includesText("web-2");
+
+    await click("[title='Show the latest event with web-1']");
+    assert.dom(".request-method").hasText("GET");
+    assert.dom(".request-url").hasText("forum.example.com/new");
+  });
+
+  test("browses the messages of a grouping pattern", async function (assert) {
+    const group = Group.create({
+      group: true,
+      regex: "/timeout/",
+      messages: [
+        { key: "b", message: "timeout b", backtrace, env: {} },
+        { key: "a", message: "timeout a", backtrace, env: {} },
+      ],
+    });
+    this.setProperties({
+      group,
+      message: group.messages[0],
+      position: 0,
+      navigate: (position) =>
+        this.setProperties({ position, message: group.messages[position] }),
+    });
+    await render(hbs`<MessageInfo
+      @currentRow={{this.group}}
+      @currentMessage={{this.message}}
+      @currentGroupPosition={{this.position}}
+      @groupedMessageChangedAction={{this.navigate}}
+    />`);
+
+    assert.dom(".group-pattern").hasText("Grouped by /timeout/");
+    assert.dom(".message-title").hasText("timeout b");
+
+    await select(".group-bar select", "1");
+    assert.dom(".message-title").hasText("timeout a");
+  });
+
+  test("tells a message without env from one that is loading", async function (assert) {
+    this.setProperties({
+      message: Message.create({ backtrace, message: messageTitle }),
+      loading: true,
+    });
     await render(
-      hbs`<MessageInfo
-        @currentMessage={{this.message}}
-        @showTitle={{this.showTitle}}
-        @currentEnvPosition={{this.envPosition}}
-        @envChangedAction={{this.callback}}
-        @showShare={{true}}
-        @actionsInMenu={{this.actionsInMenu}}
-      />`
+      hbs`<MessageInfo @currentMessage={{this.message}} @loadingEnv={{this.loading}} />`
     );
-    let activeTab = find(".message-info .content.active pre");
-    assert.strictEqual(
-      activeTab.textContent.trim(),
-      backtrace,
-      "default active tab is backtrace"
-    );
-    assert.dom(".message-info .content h3").doesNotExist("no titles are shown");
-    assert.strictEqual(findAll(".tabs a").length, 3, "3 tabs shown");
-    assert.strictEqual(
-      find(".tabs a.active").textContent.trim(),
-      "backtrace",
-      "default active tab is backtrace"
-    );
-    assert.strictEqual(
-      findAll(".message-actions button").length,
-      2,
-      "2 buttons shown when `actionsInMenu` is true"
-    );
-    assert
-      .dom(".message-actions button.expand.no-text")
-      .exists("menu expand button is shown");
-    assert.dom(".message-actions button.share").exists("share button is shown");
+    assert.dom(".event-env p").hasText("Loading…");
 
-    await click(find(".message-actions button.expand.no-text"));
-    assert.strictEqual(
-      findAll(".actions-menu button").length,
-      3,
-      "extra buttons shown inside a menu"
-    );
-    assert
-      .dom(".actions-menu button.remove")
-      .exists("remove button inside the menu");
-    assert
-      .dom(".actions-menu button.protect")
-      .exists("protect button inside the menu");
+    this.set("loading", false);
+    assert.dom(".event-env p").hasText("No environment was stored for this message.");
+  });
 
-    this.setProperties({
-      showTitle: true,
-      actionsInMenu: false,
-    });
+  test("moves the actions into a menu on small screens", async function (assert) {
+    this.setProperties({ message, actionsInMenu: true });
+    await render(hbs`<MessageInfo
+      @currentMessage={{this.message}}
+      @showShare={{true}}
+      @actionsInMenu={{this.actionsInMenu}}
+    />`);
 
-    assert.strictEqual(
-      findAll(".message-info .content h3").length,
-      3,
-      "titles are shown"
-    );
-    assert
-      .dom(".message-actions button.expand.no-text")
-      .doesNotExist("menu expand button is not shown");
-    assert.strictEqual(
-      findAll(".message-actions button").length,
-      4,
-      "all actions buttons are shown inline when `actionsInMenu` is false"
-    );
+    assert.dom(".message-actions button").exists({ count: 2 });
+    assert.dom(".message-actions button.share").exists();
 
-    await click(findAll(".tabs a")[0]);
-    activeTab = find(".message-info .content.active pre");
-    assert.strictEqual(activeTab.textContent, messageTitle, "can switch tabs");
+    await click(".message-actions button.expand");
+    assert.dom(".actions-menu button").exists({ count: 3 });
+    assert.dom(".actions-menu button.remove").exists();
+    assert.dom(".actions-menu button.protect").exists();
 
-    assert
-      .dom(".message-actions button.solve")
-      .doesNotExist(
-        "no solve button when there is no application_version in env"
-      );
+    this.set("actionsInMenu", false);
+    assert.dom(".message-actions button.expand").doesNotExist();
+    assert.dom(".message-actions button").exists({ count: 4 });
+  });
 
-    message.set("env", { ...message.env, application_version: "fddfsdfdsf" });
+  test("shows the severity", async function (assert) {
+    this.set("message", Message.create({ message: messageTitle, severity: 2 }));
+    await render(hbs`<MessageInfo @currentMessage={{this.message}} />`);
+    assert.dom(".severity-badge").hasText("Warning");
+
+    this.set("message", Message.create({ message: messageTitle, severity: 5 }));
+    assert.dom(".severity-badge").doesNotExist("the severity is unknown");
+  });
+
+  test("offers to solve when an event has an application version", async function (assert) {
+    const target = Message.create({ backtrace, message: messageTitle, env: {} });
+    this.set("message", target);
+    await render(hbs`<MessageInfo @currentMessage={{this.message}} />`);
+    assert.dom("button.solve").doesNotExist();
+
+    target.set("env", [{ hostname: "a" }, { application_version: "abc" }]);
     await settled();
-    assert
-      .dom(".message-actions button.solve")
-      .exists("solve button is shown when there is application_version in env");
-
-    message.set("env", [
-      { sd: "dx", application_version: "fsfdsf" },
-      { vcv: "dxc" },
-    ]);
-    await settled();
-    assert
-      .dom(".message-actions button.solve")
-      .exists(
-        "solve button is shown when there is application_version in env (array)"
-      );
+    assert.dom("button.solve").exists();
   });
 
   test("protect and unprotect update the available action immediately", async function (assert) {
@@ -270,6 +350,7 @@ module("Integration | Component | message-info", function (hooks) {
   });
 
   test("the solve button waits for env to arrive", async function (assert) {
+    mutatePreload("application_version", null);
     const target = Message.create({ backtrace, message: messageTitle });
     this.set("message", target);
     await render(

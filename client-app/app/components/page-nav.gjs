@@ -1,79 +1,99 @@
 import Component from "@glimmer/component";
-import { fn } from "@ember/helper";
+import { eq, fn } from "@ember/helper";
 import { on } from "@ember/modifier";
 import { action } from "@ember/object";
 import FaIcon from "@fortawesome/ember-fontawesome/components/fa-icon";
 
+// Browses a list that is sorted from the latest to the oldest item.
 export default class PageNav extends Component {
-  get disableBackButtons() {
+  get last() {
+    return this.args.list.length - 1;
+  }
+
+  get atLatest() {
     return this.args.position === 0;
   }
 
-  get disableForwardButtons() {
-    return this.args.position === this.args.list.length - 1;
+  get atOldest() {
+    return this.args.position === this.last;
   }
 
-  get displayNumber() {
+  get newer() {
+    return this.args.position - 1;
+  }
+
+  get older() {
     return this.args.position + 1;
   }
 
-  @action
-  takeStep(direction) {
-    const amount = direction === "back" ? -1 : 1;
-    if (
-      (amount === 1 && this.disableForwardButtons) ||
-      (amount === -1 && this.disableBackButtons)
-    ) {
-      return;
-    }
-
-    this.args.navigate(this.args.position + amount);
+  get options() {
+    const { list, describe } = this.args;
+    return list.map((item, index) =>
+      [`${index + 1} of ${list.length}`, describe?.(item)]
+        .filter(Boolean)
+        .join(" · ")
+    );
   }
 
   @action
-  bigJump(direction) {
-    const position = direction === "back" ? 0 : this.args.list.length - 1;
-    this.args.navigate(position);
+  select(event) {
+    this.args.navigate(Number(event.target.value));
   }
 
   <template>
-    <div class="nav-controls {{@extraClasses}}" ...attributes>
+    <div class="nav-controls" ...attributes>
       <button
-        disabled={{this.disableBackButtons}}
-        class="btn nav-btn no-text"
+        disabled={{this.atLatest}}
+        class="nav-btn"
         type="button"
-        {{on "click" (fn this.bigJump "back")}}
+        title="Latest {{@noun}}"
+        aria-label="Latest {{@noun}}"
+        {{on "click" (fn @navigate 0)}}
       >
-        <FaIcon @icon="fast-backward" />
+        <FaIcon @icon="angles-left" />
       </button>
 
       <button
-        disabled={{this.disableBackButtons}}
-        class="btn nav-btn no-text"
+        disabled={{this.atLatest}}
+        class="nav-btn"
         type="button"
-        {{on "click" (fn this.takeStep "back")}}
+        title="Newer {{@noun}}"
+        aria-label="Newer {{@noun}}"
+        {{on "click" (fn @navigate this.newer)}}
       >
-        <FaIcon @icon="backward" />
+        <FaIcon @icon="angle-left" />
       </button>
 
-      <span class="current-number">{{this.displayNumber}}/{{@list.length}}</span>
+      <select
+        class="nav-select"
+        aria-label="Select {{@noun}}"
+        {{on "change" this.select}}
+      >
+        {{#each this.options as |label index|}}
+          <option value={{index}} selected={{eq index @position}}>{{label}}</option>
+        {{/each}}
+      </select>
 
       <button
-        disabled={{this.disableForwardButtons}}
-        class="btn nav-btn no-text"
+        disabled={{this.atOldest}}
+        class="nav-btn"
         type="button"
-        {{on "click" (fn this.takeStep "front")}}
+        title="Older {{@noun}}"
+        aria-label="Older {{@noun}}"
+        {{on "click" (fn @navigate this.older)}}
       >
-        <FaIcon @icon="forward" />
+        <FaIcon @icon="angle-right" />
       </button>
 
       <button
-        disabled={{this.disableForwardButtons}}
-        class="btn nav-btn no-text"
+        disabled={{this.atOldest}}
+        class="nav-btn"
         type="button"
-        {{on "click" (fn this.bigJump "front")}}
+        title="Oldest {{@noun}}"
+        aria-label="Oldest {{@noun}}"
+        {{on "click" (fn @navigate this.last)}}
       >
-        <FaIcon @icon="fast-forward" />
+        <FaIcon @icon="angles-right" />
       </button>
     </div>
   </template>
