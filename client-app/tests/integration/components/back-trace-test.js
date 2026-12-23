@@ -83,6 +83,28 @@ string@https://discourse-cdn.com/assets/application-f59d2.br.js:1:27869`
     });
   });
 
+  test("paths inside the app are relative and keep their links", async function (assert) {
+    mutatePreload("root_dir", "/var/www/discourse");
+    this.set(
+      "backtrace",
+      `/var/www/discourse/lib/permalink_constraint.rb:6:in \`matches?'
+/var/www/discourse_other/lib/a.rb:1:in \`call'`
+    );
+    await render(hbs`<BackTrace @backtrace={{this.backtrace}} />`);
+
+    assert.deepEqual(
+      findAll("div.backtrace-line").map((line) => line.textContent.trim()),
+      [
+        "lib/permalink_constraint.rb:6:in `matches?'",
+        "/var/www/discourse_other/lib/a.rb:1:in `call'",
+      ]
+    );
+    assert.true(
+      find("a").href.endsWith("/lib/permalink_constraint.rb#L6"),
+      "the link is found from the full path"
+    );
+  });
+
   test("Github links use commit sha", async function (assert) {
     const backtrace = `/var/www/discourse/lib/permalink_constraint.rb:6:in \`matches?'`;
     let env = [

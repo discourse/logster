@@ -49,6 +49,17 @@ export default class MessageInfo extends Component {
       : Boolean(message.protected);
   }
 
+  get backtraceTitle() {
+    const [exception] = this.args.currentMessage?.exceptions || [];
+    if (!exception) {
+      return "Backtrace";
+    }
+    // an exception without its own backtrace is described by the message's
+    return exception.backtrace
+      ? "Logged from"
+      : `Backtrace of ${exception.class}`;
+  }
+
   get showSolveAllButton() {
     return Boolean(this.args.currentRow?.group);
   }
@@ -147,7 +158,7 @@ export default class MessageInfo extends Component {
     const exceptions = currentMessage.exceptions
       ? `Exceptions\n\n${formatExceptions(currentMessage.exceptions)}`
       : "";
-    const backtrace = `Backtrace\n\n${currentMessage.backtrace}`;
+    const backtrace = `${this.backtraceTitle}\n\n${currentMessage.backtrace}`;
     const env = currentMessage.env;
     const httpHosts = Array.isArray(env)
       ? [...new Set(env.map((item) => item.HTTP_HOST).filter(Boolean))].join(
@@ -296,10 +307,10 @@ export default class MessageInfo extends Component {
               @env={{@currentMessage.env}}
             />
             {{#unless @showTitle}}
-              <div class="exceptions-backtrace-title">Backtrace</div>
+              <div class="exceptions-backtrace-title">{{this.backtraceTitle}}</div>
             {{/unless}}
           {{/if}}
-          {{#if @showTitle}}<h3>Backtrace</h3>{{/if}}
+          {{#if @showTitle}}<h3>{{this.backtraceTitle}}</h3>{{/if}}
           <pre><BackTrace
               class="backtrace"
               @backtrace={{@currentMessage.backtrace}}

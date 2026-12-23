@@ -500,6 +500,7 @@ module Logster
         gems_dir = Logster.config.gems_dir
         gems_dir += "/" if gems_dir[-1] != "/"
         preload.merge!(gems_dir: gems_dir, backtrace_links_enabled: backtrace_links_enabled)
+        preload[:root_dir] = ::Rails.root.to_s if defined?(::Rails.root) && ::Rails.root
 
         preload.merge!(preload_backtrace_data) if backtrace_links_enabled
         if Logster.config.back_to_site_link_text && Logster.config.back_to_site_link_path

@@ -9,7 +9,7 @@ module Logster
   #       "class" => "ConnectionLost",
   #       "message" => "connection lost",
   #       "backtrace" => "app/models/topic.rb:12:in 'Topic#connect'",
-  #       "omitted_frames" => 57,
+  #       "shared_frames" => 57,
   #     },
   #   ]
   #
@@ -56,7 +56,7 @@ module Logster
       if frames.any?
         gems_dir = Logster.config.gems_dir.to_s
         description["backtrace"] = frames.map { |frame| frame.delete_prefix(gems_dir) }.join("\n")
-        description["omitted_frames"] = shared
+        description["shared_frames"] = shared
       end
 
       description
@@ -85,11 +85,7 @@ module Logster
         description["message"] = truncate(description["message"], text_size)
         next if !description["backtrace"]
 
-        frames = description["backtrace"].split("\n")
-        kept = truncate(description["backtrace"], text_size).split("\n")
-        kept.pop if kept.size > 1
-        description["backtrace"] = kept.join("\n")
-        description["omitted_frames"] += frames.size - kept.size
+        description["backtrace"] = truncate_frames(description["backtrace"], text_size)
       end
     end
 
@@ -97,6 +93,20 @@ module Logster
       text.bytesize <= bytes ? text : text.byteslice(0, bytes).scrub("") + "..."
     end
 
-    private_class_method :causes, :describe_one, :location, :message_of, :limit_size, :truncate
+    def self.truncate_frames(backtrace, bytes)
+      return backtrace if backtrace.bytesize <= bytes
+
+      frames = truncate(backtrace, bytes).split("\n")
+      # the last frame is cut in the middle
+      frames.size > 1 ? [*frames[0...-1], "..."].join("\n") : frames.first
+    end
+
+    private_class_method :causes,
+                         :describe_one,
+                         :location,
+                         :message_of,
+                         :limit_size,
+                         :truncate,
+                         :truncate_frames
   end
 end

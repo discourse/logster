@@ -229,7 +229,7 @@ module("Integration | Component | message-info", function (hooks) {
           `Message\n\n${messageTitle}`,
           "Exceptions\n\nPublishError: could not publish",
           "Caused by ConnectionLost: gone\na.rb:1",
-          `Backtrace\n\n${backtrace}`,
+          `Backtrace of PublishError\n\n${backtrace}`,
           "Env\n\nHTTP HOSTS: forum.example.com",
         ].join("\n\n")
       );

@@ -811,12 +811,20 @@ label span {
   white-space: pre-wrap;
 }
 
+.message-info .exception pre {
+  margin-left: 14px;
+  padding-left: 12px;
+  border-left: 2px solid #9e9e9e;
+}
+
 .exceptions-backtrace-title {
+  margin-top: 16px;
   font-weight: bold;
 }
 
-.exception-omitted-frames {
+.exception-shared-frames {
   opacity: 0.7;
+  font-style: italic;
 }
 
 .backtrace-line .line-link {

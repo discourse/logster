@@ -46,6 +46,19 @@ class TestRailtie < Minitest::Test
     assert_nil message.exceptions.first["backtrace"]
   end
 
+  def test_viewer_knows_the_root_of_the_app
+    ENV["LOGSTER_ENV"] = "development"
+
+    _, _, body =
+      Logster::Middleware::Viewer.new(nil).call(
+        Rack::MockRequest.env_for("/logs/development-preload.json"),
+      )
+
+    assert_equal Rails.root.to_s, JSON.parse(body.first)["root_dir"]
+  ensure
+    ENV.delete("LOGSTER_ENV")
+  end
+
   def test_js_errors_are_refused_when_js_error_reporting_is_disabled
     Logster.store.clear_all
 

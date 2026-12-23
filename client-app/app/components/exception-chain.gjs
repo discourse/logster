@@ -1,5 +1,9 @@
 import BackTrace from "client-app/components/back-trace";
 
+function enclosing(exceptions, index) {
+  return index ? exceptions[index - 1].class : "the log call below";
+}
+
 const ExceptionChain = <template>
   {{#each @exceptions as |exception index|}}
     <div class="exception">
@@ -12,9 +16,9 @@ const ExceptionChain = <template>
         <pre><BackTrace
             @backtrace={{exception.backtrace}}
             @env={{@env}}
-          />{{#if exception.omitted_frames}}<div
-              class="exception-omitted-frames"
-            >… {{exception.omitted_frames}} more lines</div>{{/if}}</pre>
+          />{{#if exception.shared_frames}}<div
+              class="exception-shared-frames"
+            >then the same {{exception.shared_frames}} lines as {{enclosing @exceptions index}}</div>{{/if}}</pre>
       {{/if}}
     </div>
   {{/each}}

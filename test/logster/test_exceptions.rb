@@ -66,7 +66,7 @@ class TestExceptions < Minitest::Test
     refute_includes(error.keys, "backtrace")
     # raised in connect, called by publish, which is also in the enclosing backtrace
     assert_equal(exception.cause.backtrace.first(2), cause["backtrace"].split("\n"))
-    assert_equal(exception.cause.backtrace.size - 2, cause["omitted_frames"])
+    assert_equal(exception.cause.backtrace.size - 2, cause["shared_frames"])
   end
 
   def test_message_includes_the_hints_ruby_gives
@@ -190,6 +190,22 @@ class TestExceptions < Minitest::Test
     assert_operator(JSON.generate(stored["exceptions"]).bytesize, :<=, 4_000)
     assert_equal("last", stored["exceptions"].first["message"])
     assert_operator(stored["exceptions"].size, :>, 1)
+  end
+
+  def test_cut_backtraces_are_marked_and_keep_the_number_of_shared_frames
+    exception = PublishError.new("deep")
+    exception.set_backtrace(
+      [*Array.new(500) { |i| "app/recursive.rb:#{i}:in 'call'" }, "app/main.rb:1"],
+    )
+
+    @logger.add_with_opts(Logger::ERROR, "x", nil, exception: exception, backtrace: "app/main.rb:1")
+
+    error = stored["exceptions"].first
+    assert_equal(
+      ["app/recursive.rb:0:in 'call'", "..."],
+      error["backtrace"].split("\n").values_at(0, -1),
+    )
+    assert_equal(1, error["shared_frames"])
   end
 
   def test_causes_do_not_change_how_messages_are_grouped

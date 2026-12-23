@@ -10,7 +10,7 @@ const EXCEPTIONS = [
     class: "ConnectionLost",
     message: "connection lost\n<b>line 2</b>",
     backtrace: "app/a.rb:1:in 'connect'\napp/b.rb:2:in 'publish'",
-    omitted_frames: 57,
+    shared_frames: 57,
   },
 ];
 
@@ -29,17 +29,17 @@ module("Integration | Component | exception-chain", function (hooks) {
       ]
     );
     assert.dom(".backtrace-line").exists({ count: 2 });
-    assert.dom(".exception-omitted-frames").exists({ count: 1 });
+    assert.dom(".exception-shared-frames").exists({ count: 1 });
     assert
-      .dom(".exception-omitted-frames")
-      .hasText("… 57 more lines");
+      .dom(".exception-shared-frames")
+      .hasText("then the same 57 lines as PublishError");
   });
 
-  test("does not mention omitted lines when there are none", async function (assert) {
-    this.set("exceptions", [{ ...EXCEPTIONS[1], omitted_frames: 0 }]);
+  test("does not mention shared lines when there are none", async function (assert) {
+    this.set("exceptions", [{ ...EXCEPTIONS[1], shared_frames: 0 }]);
     await render(hbs`<ExceptionChain @exceptions={{this.exceptions}} />`);
 
-    assert.dom(".exception-omitted-frames").doesNotExist();
+    assert.dom(".exception-shared-frames").doesNotExist();
   });
 
   test("message-info shows exceptions above the backtrace", async function (assert) {
@@ -56,7 +56,24 @@ module("Integration | Component | exception-chain", function (hooks) {
     assert.dom(".content.backtrace.active .exception").exists({ count: 2 });
     assert
       .dom(".exception + .exception + .exceptions-backtrace-title")
-      .hasText("Backtrace");
+      .hasText("Backtrace of PublishError");
+  });
+
+  test("names the log call when the message has a backtrace of its own", async function (assert) {
+    this.set(
+      "message",
+      Message.create({
+        message: "failed",
+        backtrace: "app/c.rb:3:in 'run'",
+        exceptions: [EXCEPTIONS[1]],
+      })
+    );
+    await render(hbs`<MessageInfo @currentMessage={{this.message}} />`);
+
+    assert.dom(".exceptions-backtrace-title").hasText("Logged from");
+    assert
+      .dom(".exception-shared-frames")
+      .hasText("then the same 57 lines as the log call below");
   });
 
   test("message-info is unchanged for messages without exceptions", async function (assert) {

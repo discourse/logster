@@ -31,6 +31,14 @@ function shortenLine(line) {
   return line.startsWith(gemsDir) ? line.substring(gemsDir.length) : line;
 }
 
+function displayLine(line) {
+  const shortenedLine = shortenLine(line);
+  const rootDir = appendSlash(Preloaded.get("root_dir"));
+  return rootDir && shortenedLine.startsWith(rootDir)
+    ? shortenedLine.substring(rootDir.length)
+    : shortenedLine;
+}
+
 export default class BackTrace extends Component {
   get commitSha() {
     let sha = null;
@@ -52,10 +60,9 @@ export default class BackTrace extends Component {
     }
 
     return backtrace.split("\n").map((line) => {
-      const shortenedLine = shortenLine(line);
       return {
-        line: shortenedLine,
-        url: this.findGithubURL(line, shortenedLine),
+        line: displayLine(line),
+        url: this.findGithubURL(line, shortenLine(line)),
       };
     });
   }
