@@ -69,7 +69,7 @@ module Logster
 
       # it is not fun losing messages cause encoding is bad
       # protect all messages by scrubbing if needed
-      message = message.scrub if message && !message.valid_encoding?
+      message = message.scrub if String === message && !message.valid_encoding?
 
       # we want to get the backtrace as early as possible so that logster's
       # own methods don't show up as the first few frames in the backtrace
