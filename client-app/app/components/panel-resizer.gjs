@@ -111,9 +111,7 @@ export default class PanelResizer extends Component {
 
   <template>
     <div class="divider" {{setupResizer this}} ...attributes>
-      <div class="line-1"></div>
-      <div class="line-2"></div>
-      <div class="line-3"></div>
+      <div class="grip"></div>
     </div>
   </template>
 }

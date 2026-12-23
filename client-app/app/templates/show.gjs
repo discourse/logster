@@ -7,7 +7,6 @@ export default <template>
 <div id="bottom-panel" class="full">
   <MessageInfo
     @currentMessage={{@model}}
-    @showTitle="true"
     @removeMessage={{@controller.removeMessage}}
     @solveMessage={{@controller.solveMessage}}
     @envChangedAction={{@controller.envChanged}}

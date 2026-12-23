@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 require_relative "boot"
 
-require "active_record/railtie"
 require "action_controller/railtie"
 
 # Require the gems listed in Gemfile, including any gems
@@ -18,6 +17,7 @@ module Dummy
     config.action_controller.include_all_helpers = false
 
     config.eager_load = false
+    config.secret_key_base = "test"
 
     # Configuration for the application, engines, and railties goes here.
     #
@@ -27,5 +27,6 @@ module Dummy
     # config.time_zone = "Central Time (US & Canada)"
     # config.eager_load_paths << Rails.root.join("extras")
     Logster.set_environments([Rails.env.to_sym])
+    Logster.config.enable_js_error_reporting = false
   end
 end

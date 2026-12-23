@@ -1,5 +1,28 @@
 # CHANGELOG
 
+- Unreleased
+
+  - FEATURE: Store the class, the message and the causes of exceptions; a message logged while an exception is being handled includes that exception, pass `exception: nil` to `add_with_opts` to leave it out
+  - UX: Show the message, its backtrace and its environment in one panel instead of three tabs
+  - UX: Show each exception with its own backtrace, and its cause below it; a chain of more than three exceptions opens only the first and the last one
+  - UX: Fold library lines in backtraces, choose "All lines" to show them; file names are now the links to GitHub
+  - UX: Pick an event of a message by its time and request, and see how often each version, server, site and URL occurs
+  - UX: Keep showing the same event when new events of the selected message arrive
+  - UX: Restyle the viewer, including dark mode and narrow screens
+  - UX: Use the full width for the list of messages, show the number of events after the message, and grey out all but its first line
+  - UX: Show the paths of files inside a Rails app relative to the root of the app in backtraces
+  - FIX: Redact params with a sensitive name, such as `api_key` or `token`, at every nesting level and in the query strings of the URL and the referer; apply the `config.filter_parameters` of Rails apps
+  - FIX: Scrub requests that have no `rack.input`, which is optional since Rack 3.1; on servers that omit it, such as Falcon, Logster stored cookies and the `Authorization` header, or failed to store the error
+  - FIX: Parse long backtrace lines in linear time; a crafted JavaScript error report could freeze the browser tab of anyone who opened it in the viewer
+  - FIX: Keep nested params instead of replacing them with `null`, and trim params that exceed `max_env_bytes` instead of dropping all of them
+  - FIX: Store errors raised by requests whose params cannot be read or parsed
+  - FIX: Leave the body of a request to the app when a message is logged before the app reads the params, which used to be empty in that case
+  - FIX: Store reports whose message, backtrace or environment contains invalid text or text in another encoding than UTF-8
+  - FIX: Store exceptions and other objects passed as the message of `Logster::Logger#add`
+  - FIX: Store messages in Rails 8.0 apps that use json 3, Logster used to lose all of them
+  - FIX: Attach the request to log messages when `enable_js_error_reporting` is disabled before Rails initializes
+  - FIX: Keep protected messages when clearing the log after a protected message was deleted or solved; clearing used to fail and delete all of them
+
 - 2026-10-20: 3.0.1
 
   - FIX: Show log rows in the sans-serif body font, which fell back to the browser default serif font where Roboto was not installed

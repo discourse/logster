@@ -3,6 +3,7 @@
 require "logster/version"
 require "logster/logger"
 require "logster/message"
+require "logster/exception_chain"
 require "logster/configuration"
 require "logster/web"
 require "logster/ignore_pattern"

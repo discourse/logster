@@ -5,7 +5,6 @@ import FaIcon from "@fortawesome/ember-fontawesome/components/fa-icon";
 import BackToSiteLink from "client-app/components/back-to-site-link";
 import MessageInfo from "client-app/components/message-info";
 import MessageRow from "client-app/components/message-row";
-import PageNav from "client-app/components/page-nav";
 import PanelResizer from "client-app/components/panel-resizer";
 import { modifier } from "ember-modifier";
 
@@ -88,23 +87,15 @@ export default <template>
   </div>
 </div>
 
-<div id="bottom-panel" class={{if @model.currentRow.group "group-view"}}>
-  {{#if @model.currentRow.group}}
-    <PageNav
-      @list={{@model.currentRow.messages}}
-      @position={{@model.currentGroupedMessagesPosition}}
-      @extraClasses="group-nav"
-      @navigate={{@controller.groupedMessageChangedAction}}
-    />
-  {{/if}}
-
+<div id="bottom-panel">
   <MessageInfo
     @currentMessage={{@model.currentMessage}}
     @currentRow={{@model.currentRow}}
     @loadingEnv={{@model.loadingEnv}}
     @removeMessage={{@controller.removeMessage}}
     @solveMessage={{@controller.solveMessage}}
-    @onTabChange={{@controller.tabChangedAction}}
+    @currentGroupPosition={{@model.currentGroupedMessagesPosition}}
+    @groupedMessageChangedAction={{@controller.groupedMessageChangedAction}}
     @envChangedAction={{@controller.envChangedAction}}
     @currentEnvPosition={{@model.currentEnvPosition}}
     @actionsInMenu={{@controller.actionsInMenu}}

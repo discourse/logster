@@ -5,6 +5,8 @@ require "logster/redis_store"
 require "rack"
 
 class TestRedisStore < Minitest::Test
+  PROTECTED_KEY = "__LOGSTER__SAVED"
+
   def setup
     @store = Logster::RedisStore.new(Redis.new)
     @store.clear_all
@@ -22,6 +24,26 @@ class TestRedisStore < Minitest::Test
 
     assert_equal(0, latest.length)
     assert_nil(@store.get_env(msg.key))
+  end
+
+  def test_delete_removes_the_key_from_the_protected_set
+    deleted = @store.report(Logger::WARN, "test", "deleted")
+    kept = @store.report(Logger::WARN, "test", "kept")
+    [deleted, kept].each { |message| @store.protect(message.key) }
+
+    @store.delete(deleted)
+
+    assert_equal([kept.key], @store.redis.smembers(PROTECTED_KEY))
+  end
+
+  def test_bulk_delete_removes_the_keys_from_the_protected_set
+    deleted = 2.times.map { |n| @store.report(Logger::WARN, "test", "deleted #{n}") }
+    kept = @store.report(Logger::WARN, "test", "kept")
+    [*deleted, kept].each { |message| @store.protect(message.key) }
+
+    @store.bulk_delete(deleted.map(&:key), deleted.map(&:grouping_key))
+
+    assert_equal([kept.key], @store.redis.smembers(PROTECTED_KEY))
   end
 
   def test_delete_with_custom_grouping_patterns
@@ -352,6 +374,67 @@ class TestRedisStore < Minitest::Test
     assert_equal("C", latest[1].message)
     assert(env <= latest[0].env)
     assert(env <= latest[1].env)
+  end
+
+  def test_clear_keeps_protected_messages_after_a_protected_message_is_solved
+    solved, kept =
+      %w[backtrace1 backtrace2].map do |backtrace|
+        message =
+          @store.report(
+            Logger::WARN,
+            "test",
+            "error with #{backtrace}",
+            backtrace: backtrace,
+            env: {
+              "application_version" => "abc",
+            },
+          )
+        @store.protect(message.key)
+        message
+      end
+
+    @store.solve(solved.key)
+    @store.clear
+
+    assert_nil(@store.get(solved.key))
+    assert_equal([kept.key], @store.latest.map(&:key))
+    assert_equal("abc", @store.get(kept.key).env["application_version"])
+  end
+
+  # Versions up to 3.0.1 left the keys of deleted messages in the protected set
+  def test_clear_keeps_protected_messages_when_the_protected_set_has_stale_keys
+    kept = @store.report(Logger::WARN, "test", "kept", env: { "a" => "b" })
+    @store.protect(kept.key)
+    removed = @store.report(Logger::WARN, "test", "removed")
+    @store.redis.sadd(PROTECTED_KEY, ["stale"])
+
+    @store.clear
+
+    assert_equal([kept.key], @store.latest.map(&:key))
+    assert_equal("b", @store.get(kept.key).env["a"])
+    assert_nil(@store.get(removed.key))
+    assert_equal([kept.key], @store.redis.smembers(PROTECTED_KEY))
+  end
+
+  def test_clear_when_the_protected_set_only_has_stale_keys
+    removed = @store.report(Logger::WARN, "test", "removed")
+    @store.redis.sadd(PROTECTED_KEY, ["stale"])
+
+    @store.clear
+
+    assert_empty(@store.latest)
+    assert_nil(@store.get(removed.key))
+    assert_nil(@store.get_env(removed.key))
+    assert_empty(@store.redis.smembers(PROTECTED_KEY))
+  end
+
+  def test_clear_deletes_nothing_when_protected_messages_cannot_be_read
+    message = @store.report(Logger::WARN, "test", "A")
+    @store.redis.set(PROTECTED_KEY, "not a set")
+
+    assert_raises(Redis::CommandError) { @store.clear }
+
+    assert_equal([message.key], @store.latest.map(&:key))
   end
 
   def test_clear_deletes_pattern_groups_if_not_protected

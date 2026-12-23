@@ -217,6 +217,29 @@ class TestBaseStore < Minitest::Test
     end
   end
 
+  def test_reports_containing_text_that_is_not_utf8_can_be_serialized
+    {
+      "caf\xC3\xA9".b => "café",
+      "caf\xE9".b => "caf\uFFFD",
+      "caf\xE9" => "caf\uFFFD",
+      "caf\xE9".dup.force_encoding("windows-1252") => "café",
+      "caf\x81".dup.force_encoding("windows-1252") => "caf\uFFFD",
+      "café".encode("utf-16le") => "café",
+      "caf+AOk-".dup.force_encoding("utf-7") => "caf+AOk-",
+    }.each do |text, stored|
+      env = { "nested" => [{ text => text }] }.freeze
+
+      message = @store.report(Logger::WARN, text, text, backtrace: text, env: env)
+      json = JSON.parse(message.to_json)
+
+      assert_equal(stored, json["progname"])
+      assert_equal(stored, json["message"])
+      assert_equal(stored, json["backtrace"])
+      assert_equal([{ stored => stored }], json["env"]["nested"])
+      assert_equal([{ text => text }], env["nested"])
+    end
+  end
+
   def test_envs_with_invalid_encoding_dont_raise_errors
     msg = @store.report(Logger::WARN, "", "me have invalid encoding", env: { axe: "a\xF1xasa" })
     assert_equal("a�xasa", msg.env[:axe])

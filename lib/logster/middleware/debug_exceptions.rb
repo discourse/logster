@@ -22,6 +22,7 @@ class Logster::Middleware::DebugExceptions < ActionDispatch::DebugExceptions
           "#{exception.class} (#{exception})\n#{wrapper.application_trace.join("\n")}",
           "web-exception",
           backtrace: wrapper.full_trace.join("\n"),
+          exception: exception,
           env: env,
         )
       end

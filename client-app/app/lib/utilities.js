@@ -1,19 +1,6 @@
 import moment from "moment";
 import Preload, { getRootPath } from "client-app/lib/preload";
 
-const entityMap = {
-  "&": "&amp;",
-  "<": "&lt;",
-  ">": "&gt;",
-  '"': "&quot;",
-  "'": "&#39;",
-  "/": "&#x2F;",
-};
-
-export function escapeHtml(string) {
-  return String(string).replace(/[&<>"'/]/g, (s) => entityMap[s]);
-}
-
 export function applyRequestHeaders(xhr, settings = {}) {
   if (settings.headers) {
     for (const [header, value] of Object.entries(settings.headers)) {
@@ -116,87 +103,6 @@ export function formatTime(timestamp) {
   } else {
     return time.format("D MMM YY");
   }
-}
-
-export function buildArrayString(array) {
-  const buffer = array.map((v) => {
-    if (v === null) {
-      return "null";
-    } else if (Array.isArray(v)) {
-      return buildArrayString(v);
-    } else {
-      return escapeHtml(v.toString());
-    }
-  });
-
-  return "[" + buffer.join(", ") + "]";
-}
-
-export function buildHashString(hash, recurse, expanded = []) {
-  if (!hash) {
-    return "";
-  }
-
-  const buffer = [];
-  const hashes = [];
-  const expandableKeys = Preload.get("env_expandable_keys") || [];
-
-  for (const [k, v] of Object.entries(hash)) {
-    if (v === null) {
-      buffer.push("null");
-    } else if (Object.prototype.toString.call(v) === "[object Array]") {
-      let valueHtml = "";
-      if (
-        expandableKeys.includes(k) &&
-        !recurse &&
-        !expanded.includes(k) &&
-        v.length > 3
-      ) {
-        valueHtml = `${escapeHtml(
-          v[0]
-        )}, <a class="expand-list" data-key=${k}>${v.length - 1} more</a>`;
-      } else {
-        valueHtml = `${escapeHtml(v[0])}, ${buildArrayString(
-          v.slice(1, v.length)
-        )}`;
-      }
-      buffer.push(`<tr><td>${escapeHtml(k)}</td><td>${valueHtml}</td></tr>`);
-    } else if (typeof v === "object") {
-      hashes.push(k);
-    } else {
-      if (k === "time" && typeof v === "number") {
-        const title = moment(v).format();
-        const time = formatTime(v);
-        buffer.push(`<tr title="${title}"><td>${k}</td><td>${time}</td></tr>`);
-      } else {
-        buffer.push(
-          `<tr><td>${escapeHtml(k)}</td><td>${escapeHtml(v)}</td></tr>`
-        );
-      }
-    }
-  }
-
-  for (const k1 of hashes) {
-    const v = hash[k1];
-    buffer.push("<tr><td></td><td><table>");
-    buffer.push(
-      `<td>${escapeHtml(k1)}</td><td>${buildHashString(v, true)}</td>`
-    );
-    buffer.push("</table></td></tr>");
-  }
-
-  const className = recurse ? "" : "env-table";
-  return `<table class='${className}'>${buffer.join("\n")}</table>`;
-}
-
-export function clone(object) {
-  // simple function to clone an object
-  // we don't need it fancier than this
-  const copy = {};
-  for (const [k, v] of Object.entries(object)) {
-    copy[k] = v;
-  }
-  return copy;
 }
 
 export function setLocalStorage(key, value, prefix = true) {

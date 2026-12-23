@@ -71,7 +71,7 @@ export default class IndexController extends Controller {
   resizePanels(amount) {
     const bottomPanel = document.getElementById("bottom-panel");
     const topPanel = document.getElementById("top-panel");
-    bottomPanel.style.height = `${amount - 13}px`;
+    bottomPanel.style.height = `${amount - 5}px`;
     topPanel.style.bottom = `${amount + 12}px`;
   }
 
@@ -103,11 +103,6 @@ export default class IndexController extends Controller {
           (message) => !messages.includes(message)
         );
     }
-  }
-
-  @action
-  tabChangedAction(newTab) {
-    this.model.tabChanged(newTab);
   }
 
   @action

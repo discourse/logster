@@ -11,6 +11,11 @@ const captureElement = modifier((element, [component]) => {
   return () => (component.element = null);
 });
 
+const keepOnScreen = modifier((element) => {
+  const { bottom } = element.getBoundingClientRect();
+  element.classList.toggle("opens-up", bottom > window.innerHeight);
+});
+
 export default class ActionsMenu extends Component {
   @tracked showMenu = false;
   element = null;
@@ -52,7 +57,7 @@ export default class ActionsMenu extends Component {
     <span {{captureElement this}} ...attributes>
       {{#if @actionsInMenu}}
         {{#if this.showMenu}}
-          <div class="actions-menu">
+          <div class="actions-menu" {{keepOnScreen}}>
             {{yield}}
           </div>
         {{/if}}
@@ -69,7 +74,12 @@ export default class ActionsMenu extends Component {
       {{/if}}
 
       {{#if @showShare}}
-        <button class="share btn" type="button" {{on "click" @share}}>
+        <button
+          class="share btn"
+          type="button"
+          title="Share"
+          {{on "click" @share}}
+        >
           <FaIcon @icon="share" />
           <span>Share</span>
         </button>

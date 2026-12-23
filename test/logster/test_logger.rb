@@ -161,6 +161,17 @@ class TestLogger < Minitest::Test
     assert_equal custom_err.backtrace.join("\n"), @store.calls[2][3][:backtrace]
   end
 
+  def test_add_accepts_messages_that_are_not_strings
+    exception = error_instance(StandardError)
+
+    @logger.add(Logger::ERROR, exception)
+    @logger.add(Logger::ERROR, { a: 1 })
+    @logger.add(Logger::ERROR, :symbol)
+
+    assert_equal [exception, { a: 1 }, :symbol], @store.calls.map { |call| call[2] }
+    assert_equal exception.backtrace.join("\n"), @store.calls[0][3][:backtrace]
+  end
+
   def test_formatter
     @logger.formatter = ->(severity, datetime, progname, msg) { "[test] #{msg}" }
     @logger.add(0, "hello")
