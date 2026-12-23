@@ -7,9 +7,9 @@ import BackTrace from "client-app/components/back-trace";
 import { foldLibraryLines, parseBacktrace } from "client-app/lib/backtrace";
 import { getLocalStorage, setLocalStorage } from "client-app/lib/utilities";
 
-// Logster::ExceptionChain::MAX_EXCEPTIONS
+// the same as Logster::ExceptionChain::MAX_EXCEPTIONS
 const MAX_EXCEPTIONS = 10;
-// longer chains only open their first and last exception
+// a longer chain opens only its first and last exception
 const MAX_OPEN_EXCEPTIONS = 3;
 
 const TraceHeading = <template>
@@ -44,8 +44,8 @@ const TraceContent = <template>
   {{/if}}
 </template>;
 
-// A node hangs under what it explains, so the lines it shares with another
-// backtrace are always those of its parent. Closing a node keeps its causes.
+// The child of an exception is its cause, and the child of a log call is the
+// exception that was being handled. Closing a node does not hide its child.
 const TraceNode = <template>
   <li class="trace">
     {{#if @trace.isInTree}}
@@ -71,8 +71,8 @@ const TraceNode = <template>
   </li>
 </template>;
 
-// Shows a tree of exceptions, each above its cause and with its backtrace, or
-// only the backtrace of the message when there are no exceptions.
+// Shows each exception with its backtrace, and its cause below it. A message
+// without exceptions only has its own backtrace.
 export default class MessageBacktrace extends Component {
   @tracked showAll = getLocalStorage("showAllBacktraceLines", false);
 
@@ -84,35 +84,32 @@ export default class MessageBacktrace extends Component {
   get traces() {
     const { exceptions } = this;
     const { backtrace, env, title } = this.args.message;
-    // an exception without its own backtrace is described by the message's
+    // when the first exception has no backtrace, the message's belongs to it
     const hasLogCall = Boolean(backtrace && exceptions[0]?.backtrace);
     const isInTree = exceptions.length > 1 || hasLogCall;
     const last = exceptions.length - 1;
 
-    const traces = exceptions.map((exception, index) => {
-      const isDescribedByMessage = index === 0 && !hasLogCall;
-      const isInTitle =
-        title.includes(exception.class) && title.includes(exception.message);
-
-      return {
-        exception,
-        isInTree,
-        isOpen:
-          exceptions.length <= MAX_OPEN_EXCEPTIONS ||
-          index === 0 ||
-          index === last,
-        isOrigin: index > 0 && index === last && !this.isCut,
-        showMessage: isInTree || !isInTitle,
-        preview: exception.message,
-        label: index ? "Caused by" : hasLogCall && "While handling",
-        lines: parseBacktrace(
-          exception.backtrace || (isDescribedByMessage ? backtrace : null),
-          env
-        ),
-        sharedLines: exception.shared_frames,
-        sharedWith: index ? exceptions[index - 1].class : "the log call",
-      };
-    });
+    const traces = exceptions.map((exception, index) => ({
+      exception,
+      isInTree,
+      isOpen:
+        exceptions.length <= MAX_OPEN_EXCEPTIONS ||
+        index === 0 ||
+        index === last,
+      isOrigin: index > 0 && index === last && !this.isCut,
+      showMessage:
+        isInTree ||
+        !title.includes(exception.class) ||
+        !title.includes(exception.message),
+      preview: exception.message,
+      label: index ? "Caused by" : hasLogCall && "While handling",
+      lines: parseBacktrace(
+        exception.backtrace || (index === 0 ? backtrace : null),
+        env
+      ),
+      sharedLines: exception.shared_frames,
+      sharedWith: index ? exceptions[index - 1].class : "the log call",
+    }));
 
     if (hasLogCall) {
       const lines = parseBacktrace(backtrace, env);

@@ -82,7 +82,7 @@ Logster can be configured using `Logster.config`:
 
 ### Exceptions
 
-Logster stores the class, the message and the causes of an exception, and shows them as a tree, each above its cause and with its own backtrace. It finds the exception in one of these places, in this order:
+Logster stores the class and the message of an exception and of each of its causes. The viewer shows each exception with its own backtrace, and its cause below it. Logster looks for the exception in these places, in this order:
 
 1. The `exception` option of `add_with_opts`.
 2. An exception that is logged directly, as in `logger.error(e)`.

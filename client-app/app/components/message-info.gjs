@@ -96,7 +96,7 @@ export default class MessageInfo extends Component {
     if (!exception) {
       return "Backtrace";
     }
-    // an exception without its own backtrace is described by the message's
+    // when the first exception has no backtrace, the message's belongs to it
     return exception.backtrace
       ? "Logged from"
       : `Backtrace of ${exception.class}`;

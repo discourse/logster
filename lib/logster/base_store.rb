@@ -197,7 +197,7 @@ module Logster
         end
       end
 
-      # split now, the size limit shortens the paths of the message's backtrace
+      # split it now, because apply_message_size_limit shortens its paths
       exception = opts[:exception] if ::Exception === opts[:exception]
       enclosing_backtrace = message.backtrace.split("\n") if exception
 

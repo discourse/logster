@@ -32,8 +32,8 @@ export default class Message extends EmberObject {
     return message;
   }
 
-  // The environment of each stored occurrence, from the latest to the oldest.
-  // Messages that occurred once store a single object instead of a list.
+  // The environment of each stored event, from the latest to the oldest.
+  // Messages with a single event store an object instead of a list.
   get events() {
     const events = Array.isArray(this.env) ? this.env : [this.env];
     return events.filter((event) => event && Object.keys(event).length > 0);

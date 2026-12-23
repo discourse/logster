@@ -42,7 +42,8 @@ export default class EnvTable extends Component {
         : { key, text: items.join(", ") };
     }
 
-    return value && Object.keys(value).length > 0 && typeof value === "object"
+    const isHash = typeof value === "object" && value !== null;
+    return isHash && Object.keys(value).length > 0
       ? { key, nested: value }
       : { key, text: toText(value) };
   }
