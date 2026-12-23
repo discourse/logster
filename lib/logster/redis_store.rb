@@ -47,6 +47,7 @@ module Logster
         delete_env(msg.key, redis: pipeline)
         pipeline.hdel(grouping_key, msg.grouping_key)
         pipeline.lrem(list_key, -1, msg.key)
+        pipeline.srem(protected_key, [msg.key])
       end
     end
 
@@ -59,6 +60,7 @@ module Logster
         end
         pipeline.hdel(hash_key, message_keys)
         pipeline.hdel(grouping_key, grouping_keys)
+        pipeline.srem(protected_key, message_keys)
         message_keys.each do |k|
           pipeline.lrem(list_key, -1, k)
           delete_env(k, redis: pipeline)
@@ -159,43 +161,49 @@ module Logster
 
     def clear
       RedisRateLimiter.clear_all(@redis)
-      @redis.del(solved_key)
-      all_keys = @redis.lrange(list_key, 0, -1)
-      @redis.del(list_key)
+
+      # Read everything before deleting anything, so that a failure loses no messages
+      all_keys = @redis.lrange(list_key, 0, -1) | @redis.hkeys(hash_key)
       protected_keys = @redis.smembers(protected_key) || []
-      if protected_keys.empty?
-        @redis.del(hash_key)
-        all_keys.each { |k| delete_env(k) }
-        @redis.del(pattern_groups_key)
-        @redis.del(grouping_key)
-      else
-        protected_messages = @redis.mapped_hmget(hash_key, *protected_keys)
-        @redis.del(hash_key)
-        @redis.mapped_hmset(hash_key, protected_messages)
-        (all_keys - protected_keys).each { |k| delete_env(k) }
+      # The protected set can hold keys of messages that no longer exist
+      protected_messages =
+        protected_keys.empty? ? {} : @redis.mapped_hmget(hash_key, *protected_keys).compact
+      removed_keys = (all_keys | protected_keys) - protected_messages.keys
 
-        sorted =
-          protected_messages
-            .values
-            .map do |string|
-              begin
-                Message.from_json(string)
-              rescue StandardError
-                nil
-              end
+      sorted =
+        protected_messages
+          .values
+          .map do |string|
+            begin
+              Message.from_json(string)
+            rescue StandardError
+              nil
             end
-            .compact
-            .sort
-            .map(&:key)
+          end
+          .compact
+          .sort
+          .map(&:key)
 
-        @redis.pipelined do |pipeline|
-          sorted.each { |message_key| pipeline.rpush(list_key, message_key) }
+      @redis.multi do |pipeline|
+        pipeline.del(solved_key)
+        pipeline.del(list_key)
+        sorted.each { |message_key| pipeline.rpush(list_key, message_key) }
+
+        if removed_keys.any?
+          pipeline.hdel(hash_key, removed_keys)
+          pipeline.srem(protected_key, removed_keys)
+          removed_keys.each { |k| delete_env(k, redis: pipeline) }
         end
 
-        find_pattern_groups(load_messages: true).each do |group|
-          group.messages = group.messages.select { |m| sorted.include?(m.key) }
-          save_pattern_group(group) if group.changed?
+        if protected_messages.empty?
+          pipeline.del(pattern_groups_key)
+          pipeline.del(grouping_key)
         end
+      end
+
+      find_pattern_groups(load_messages: true).each do |group|
+        group.messages = group.messages.select { |m| sorted.include?(m.key) }
+        save_pattern_group(group) if group.changed?
       end
     end
 
