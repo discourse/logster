@@ -78,6 +78,19 @@ Logster can be configured using `Logster.config`:
 
 - `Logster.config.back_to_site_link_text` : Text for the backlink to site.
 
+### Sensitive data
+
+For web requests, Logster stores the request params, the URL, the referer and a short list of headers. Cookies, the `Authorization` header and the session are never stored.
+
+Logster replaces the value of a param with `[redacted]` when the name of the param looks sensitive, for example `password`, `api_key` or `token`. This applies to nested params and to the query strings of the URL and the referer. In a Rails app, Logster also applies the filters in `config.filter_parameters`, so add the params that are specific to your app there.
+
+Logster does not redact:
+
+- Secrets in the path of a URL, such as `/password-reset/<token>`.
+- Secrets in a URL that is itself a param of the stored URL, such as `?return_to=%2Flogin%3Ftoken%3D<token>`.
+- Log messages and backtraces.
+- Data that your app adds with `Logster.add_to_env` or passes as `env`, such as the arguments of a background job.
+
 ### HTTP endpoint security
 
 Logster's supplied browser client sends mutating viewer requests with their required HTTP methods and the `X-Requested-With: XMLHttpRequest` header. Custom viewer integrations must do the same. JavaScript error reports may use that header or a browser-verified `Sec-Fetch-Site: same-origin` request, which allows same-origin `navigator.sendBeacon` reporting. Cross-site fetch metadata and mismatching origins from clients without same-origin fetch metadata are rejected. Mounting `Logster::Web` behind an administrator authentication constraint remains required; `authorize_request` can add a second authorization check inside the Rack application.

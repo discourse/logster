@@ -2,6 +2,7 @@
 
 require "digest/sha1"
 require "securerandom"
+require "logster/parameter_filter"
 
 module Logster
   class Message
@@ -20,6 +21,7 @@ module Logster
       application_version
       time
     ]
+    URL_ENV = %w[REQUEST_URI HTTP_REFERER]
 
     attr_accessor :timestamp,
                   :severity,
@@ -181,28 +183,31 @@ module Logster
     end
 
     def self.populate_env_helper(env)
-      env[LOGSTER_ENV] ||= begin
-        if !env.include? "rack.input"
-          # Not a web request
-          return env
-        end
-        scrubbed = default_env
-        request = Rack::Request.new(env)
-        params = {}
-        request.params.each do |k, v|
-          if k.include? "password"
-            params[k] = "[redacted]"
-          elsif Array === v
-            params[k] = v[0..20]
-          else
-            params[k] = v && v[0..100]
-          end
-        end
-        scrubbed["params"] = params if params.length > 0
-        ALLOWED_ENV.map { |k| scrubbed[k] = env[k] if env[k] }
-        scrubbed
-      end
+      return env[LOGSTER_ENV] if env[LOGSTER_ENV]
+      return env if !rack_request?(env)
+
+      filter = ParameterFilter.new(env["action_dispatch.parameter_filter"])
+      scrubbed = default_env
+      params = request_params(env)
+      scrubbed["params"] = filter.filter_params(params) if params.length > 0
+      ALLOWED_ENV.each { |k| scrubbed[k] = env[k] if env[k] }
+      URL_ENV.each { |k| scrubbed[k] = filter.filter_url(scrubbed[k]) if scrubbed[k] }
+
+      env[LOGSTER_ENV] = scrubbed
     end
+
+    # "rack.input" alone is not enough, it is optional since Rack 3.1
+    def self.rack_request?(env)
+      env.include?("rack.url_scheme") || env.include?("rack.input")
+    end
+
+    def self.request_params(env)
+      Rack::Request.new(env).params
+    rescue Rack::BadRequest
+      {}
+    end
+
+    private_class_method :rack_request?, :request_params
 
     def <=>(other)
       time = self.timestamp <=> other.timestamp
@@ -273,34 +278,35 @@ module Logster
     protected
 
     def truncate_env(env, limit)
-      if JSON.generate(env).bytesize > limit
-        sizes = {}
-        braces = "{}".bytesize
-        env.each { |k, v| sizes[k] = JSON.generate(k => v).bytesize - braces }
-        sorted = env.keys.sort { |a, b| sizes[a] <=> sizes[b] }
+      return if JSON.generate(env).bytesize <= limit
 
-        kept_keys = []
-        if env.key?(:time)
-          kept_keys << :time
-        elsif env.key?("time")
-          kept_keys << "time"
-        end
+      params = env["params"]
+      keep_smallest_values(env, limit, required_key: [:time, "time"].find { |k| env.key?(k) })
+      return if !(Hash === params) || env.key?("params")
 
-        sum = braces
-        if time_key = kept_keys.first
-          sum += sizes[time_key]
-          sorted.delete(time_key)
-        end
-        comma = ",".bytesize
+      env["params"] = {}
+      available = limit - JSON.generate(env).bytesize + "{}".bytesize
+      env["params"] = keep_smallest_values(params.dup, available)
+      env.delete("params") if env["params"].empty?
+    end
 
-        sorted.each do |k|
-          extra = kept_keys.size == 0 ? 0 : comma
+    def keep_smallest_values(hash, limit, required_key: nil)
+      braces = "{}".bytesize
+      comma = ",".bytesize
+      sizes = hash.to_h { |k, v| [k, JSON.generate(k => v).bytesize - braces] }
+      kept_keys = [required_key].compact
+      sum = braces + kept_keys.sum { |k| sizes[k] }
+
+      (hash.keys - kept_keys)
+        .sort_by { |k| sizes[k] }
+        .each do |k|
+          extra = kept_keys.empty? ? 0 : comma
           break if sum + sizes[k] + extra > limit
           kept_keys << k
           sum += sizes[k] + extra
         end
-        env.select! { |k| kept_keys.include?(k) }
-      end
+
+      hash.keep_if { |k| kept_keys.include?(k) }
     end
 
     def get_timestamp

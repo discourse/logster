@@ -77,12 +77,15 @@ module Logster
         req = Rack::Request.new(env)
 
         params = req.params
+        filter = Logster::ParameterFilter.new(env["action_dispatch.parameter_filter"])
 
         message = (params["message"] || "").dup
-        message << "\nUrl: " << params["url"] if params["url"]
+        message << "\nUrl: " << filter.filter_url(params["url"]) if params["url"]
         message << "\nLine: " << params["line"] if params["line"]
         message << "\nColumn: " << params["column"] if params["column"]
-        message << "\nWindow Location: " << params["window_location"] if params["window_location"]
+        if params["window_location"]
+          message << "\nWindow Location: " << filter.filter_url(params["window_location"])
+        end
 
         backtrace = params["stacktrace"] || ""
 

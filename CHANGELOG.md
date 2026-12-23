@@ -1,5 +1,12 @@
 # CHANGELOG
 
+- Unreleased
+
+  - FIX: Redact params with a sensitive name, such as `api_key` or `token`, at every nesting level and in the query strings of the URL and the referer; apply the `config.filter_parameters` of Rails apps
+  - FIX: Scrub requests that have no `rack.input`, which is optional since Rack 3.1; on servers that omit it, such as Falcon, Logster stored cookies and the `Authorization` header, or failed to store the error
+  - FIX: Keep nested params instead of replacing them with `null`, and trim params that exceed `max_env_bytes` instead of dropping all of them
+  - FIX: Store errors raised by requests whose params cannot be parsed
+
 - 2026-10-20: 3.0.1
 
   - FIX: Show log rows in the sans-serif body font, which fell back to the browser default serif font where Roboto was not installed

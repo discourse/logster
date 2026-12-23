@@ -35,6 +35,18 @@ class TestReporter < Minitest::Test
     assert_equal(1, Logster.store.count)
   end
 
+  def test_redacts_secrets_in_reported_urls
+    reporter = Logster::Middleware::Reporter.new(nil)
+    page = Rack::Utils.escape("https://example.com/reset?token=hunter2&page=1")
+    env = report_env("/logs/report_js_error?message=hello&url=#{page}&window_location=#{page}")
+    reporter.call(env)
+
+    message = Logster.store.latest[-1]
+
+    assert_includes(message.message, "https://example.com/reset?token=[redacted]&page=1")
+    refute_includes(message.to_json, "hunter2")
+  end
+
   def test_logs_severity_of_errors
     Logster.config.rate_limit_error_reporting = false
 

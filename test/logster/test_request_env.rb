@@ -1,0 +1,202 @@
+# frozen_string_literal: true
+
+require_relative "../test_helper"
+require "rack"
+
+class TestRequestEnv < Minitest::Test
+  def setup
+    @store = Logster::TestStore.new
+  end
+
+  def report(path, opts = {})
+    env = Rack::MockRequest.env_for("/", opts)
+    env["REQUEST_URI"] = path
+    env["QUERY_STRING"] = path.b.partition("?").last
+    yield env if block_given?
+    @store.report(Logger::WARN, "test", "message", env: env).env
+  end
+
+  def test_redacts_sensitive_params_whatever_their_name_looks_like
+    names = %w[
+      password
+      user_password
+      Password
+      api_key
+      apiKey
+      accessKey
+      auth
+      key
+      token
+      authenticity_token
+      client_secret
+      sso
+      sig
+      otp
+      session_id
+    ]
+    query = names.map { |name| "#{name}=hunter2" }.join("&")
+
+    params = report("/?#{query}")["params"]
+
+    assert_equal(names.to_h { |name| [name, "[redacted]"] }, params)
+  end
+
+  def test_keeps_params_whose_name_only_resembles_a_sensitive_one
+    params = { "author" => "sam", "lessons" => "3", "keyword" => "ruby", "design" => "flat" }
+
+    assert_equal(params, report("/?#{Rack::Utils.build_query(params)}")["params"])
+  end
+
+  def test_keeps_nested_params_and_redacts_the_sensitive_ones
+    body = {
+      "topic" => {
+        "title" => "hello",
+      },
+      "users" => [{ "name" => "bob", "password" => "hunter2" }],
+      "credentials" => {
+        "login" => "bob",
+      },
+    }
+
+    params = report("/", method: "POST", params: body)["params"]
+
+    assert_equal(
+      {
+        "topic" => {
+          "title" => "hello",
+        },
+        "users" => [{ "name" => "bob", "password" => "[redacted]" }],
+        "credentials" => "[redacted]",
+      },
+      params,
+    )
+  end
+
+  def test_truncates_long_values_at_every_depth
+    body = { "raw" => "a" * 500, "post" => { "raw" => "b" * 500 } }
+
+    params = report("/", method: "POST", params: body)["params"]
+
+    assert_operator(params["raw"].size, :<, 200)
+    assert_operator(params["post"]["raw"].size, :<, 200)
+  end
+
+  def test_uploaded_files_are_serializable
+    file = Rack::Multipart::UploadedFile.new(io: StringIO.new("content"), filename: "avatar.png")
+
+    params = report("/", method: "POST", params: { "file" => file })["params"]
+
+    assert_equal("avatar.png", JSON.parse(JSON.generate(params)).dig("file", "filename"))
+  end
+
+  def test_redacts_the_query_string_of_urls
+    env =
+      report("/reset?user[password]=hunter2&page=2&token=hunter2") do |e|
+        e["HTTP_REFERER"] = "https://example.com/login?api_key=hunter2&page=1#access_token=hunter2"
+      end
+
+    assert_equal("/reset?user[password]=[redacted]&page=2&token=[redacted]", env["REQUEST_URI"])
+    assert_equal(
+      "https://example.com/login?api_key=[redacted]&page=1#access_token=[redacted]",
+      env["HTTP_REFERER"],
+    )
+  end
+
+  def test_redacts_percent_encoded_names_in_urls
+    env = report("/?user%5Bpassword%5D=hunter2&t%6Fken=hunter2&bad%ZZname=1")
+
+    refute_includes(env["REQUEST_URI"], "hunter2")
+    assert_includes(env["REQUEST_URI"], "bad%ZZname=1")
+  end
+
+  def test_requests_without_a_body_are_scrubbed_like_any_other
+    env =
+      report("/topics?token=hunter2") do |e|
+        # optional since Rack 3.1, and left out by Falcon for requests without a body
+        e.delete("rack.input")
+        e["HTTP_COOKIE"] = "_t=hunter2"
+        e["HTTP_AUTHORIZATION"] = "Bearer hunter2"
+        e["rack.session"] = { "user" => "hunter2" }
+      end
+
+    assert_equal(
+      %w[REQUEST_METHOD REQUEST_URI hostname params process_id time],
+      env.keys.map(&:to_s).sort,
+    )
+    refute_includes(env.to_json, "hunter2")
+  end
+
+  def test_requests_with_unparsable_params_are_still_reported
+    env =
+      report("/topics?a=1&a[b]=2") do |e|
+        e["rack.input"] = StringIO.new
+        e["HTTP_HOST"] = "example.com"
+      end
+
+    assert_equal("example.com", env["HTTP_HOST"])
+    refute_includes(env.keys, "params")
+  end
+
+  def test_requests_with_invalid_encoding_are_still_reported
+    env = report("/topics?\xFF=1&token=hunter2") { |e| e["HTTP_REFERER"] = "/\xFF?token=hunter2" }
+
+    refute_includes(env.to_json, "hunter2")
+  end
+
+  def test_applies_the_filters_configured_in_the_rails_app
+    begin
+      require "active_support"
+      require "active_support/parameter_filter"
+    rescue LoadError
+      skip "Active Support is not available"
+    end
+
+    env =
+      report("/?login_code=hunter2&card[number]=hunter2&card[brand]=visa&iban=hunter2") do |e|
+        e["action_dispatch.parameter_filter"] = [
+          :login_code,
+          "card.number",
+          ->(name, value) { value.replace("[custom]") if name == "iban" },
+        ]
+      end
+
+    assert_equal(
+      {
+        "login_code" => "[redacted]",
+        "card" => {
+          "number" => "[redacted]",
+          "brand" => "visa",
+        },
+        "iban" => "[custom]",
+      },
+      env["params"],
+    )
+    assert_includes(env["REQUEST_URI"], "login_code=[redacted]")
+    assert_includes(env["REQUEST_URI"], "iban=[custom]")
+  end
+
+  def test_custom_data_added_to_a_request_is_kept
+    env = Rack::MockRequest.env_for("/?token=hunter2")
+    Logster.add_to_env(env, "username", "sam")
+
+    reported = @store.report(Logger::WARN, "test", "message", env: env).env
+
+    assert_equal("sam", reported["username"])
+    assert_equal({ "token" => "[redacted]" }, reported["params"])
+
+    # Discourse.warn passes the scrubbed env back to the store
+    reported = @store.report(Logger::WARN, "test", "message", env: reported).env
+
+    assert_equal("sam", reported["username"])
+    assert_equal({ "token" => "[redacted]" }, reported["params"])
+  end
+
+  def test_large_params_are_trimmed_rather_than_dropped
+    body = { "title" => "hello", "post" => 20.times.to_h { |i| ["field#{i}", "a" * 100] } }
+
+    env = report("/", method: "POST", params: body)
+
+    assert_equal("hello", env["params"]["title"])
+    assert_operator(env.to_json.bytesize, :<=, Logster.config.max_env_bytes)
+  end
+end
