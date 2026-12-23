@@ -7,6 +7,16 @@ require_relative "../dummy/config/environment"
 
 require_relative "../test_helper"
 
+Rails.application.routes.append do
+  get "/warn", to: ->(_env) { [200, {}, [Rails.logger.warn("from a request").to_s]] }
+  get "/boom",
+      to: ->(_env) do
+        raise "connection lost"
+      rescue StandardError
+        raise ArgumentError, "could not publish"
+      end
+end
+
 class TestRailtie < Minitest::Test
   def test_sets_logger
     refute_nil Logster.logger
@@ -20,14 +30,20 @@ class TestRailtie < Minitest::Test
 
   def test_logs_include_the_request_when_js_error_reporting_is_disabled
     Logster.store.clear_all
-    Rails.application.routes.append do
-      get "/warn", to: ->(_env) { [200, {}, [Rails.logger.warn("from a request").to_s]] }
-    end
-
     Rack::MockRequest.new(Rails.application).get("/warn", "HTTP_USER_AGENT" => "Firefox")
 
     message = Logster.store.latest.find { |m| m.message == "from a request" }
     assert_equal "Firefox", message.env["HTTP_USER_AGENT"]
+  end
+
+  def test_unhandled_exceptions_are_stored_with_their_causes
+    Logster.store.clear_all
+    Rack::MockRequest.new(Rails.application).get("/boom")
+
+    message = Logster.store.latest.find { |m| m.progname == "web-exception" }
+    assert_equal %w[ArgumentError RuntimeError], message.exceptions.map { |e| e["class"] }
+    assert_equal "connection lost", message.exceptions.last["message"]
+    assert_nil message.exceptions.first["backtrace"]
   end
 
   def test_js_errors_are_refused_when_js_error_reporting_is_disabled

@@ -78,6 +78,30 @@ Logster can be configured using `Logster.config`:
 
 - `Logster.config.back_to_site_link_text` : Text for the backlink to site.
 
+### Exceptions
+
+Logster stores the class, the message and the causes of an exception, and shows them above the backtrace. It finds the exception in one of these places, in this order:
+
+1. The `exception` option of `add_with_opts`.
+2. An exception that is logged directly, as in `logger.error(e)`.
+3. The exception that is being handled when the message is logged:
+
+```ruby
+begin
+  topic.publish
+rescue PublishError
+  Rails.logger.warn("Failed to publish topic #{topic.id}")
+end
+```
+
+To leave out the exception that is being handled, for example because its message contains private data, pass `exception: nil`:
+
+```ruby
+Logster.logger.add_with_opts(Logger::WARN, "Payment failed", nil, exception: nil)
+```
+
+The exceptions of a message use about 4 KB at most, in addition to `maximum_message_size_bytes`. They do not affect how messages are grouped. When messages are grouped, Logster keeps the exceptions of the first message that has them.
+
 ### Sensitive data
 
 For web requests, Logster stores the request params, the URL, the referer and a short list of headers. Cookies, the `Authorization` header and the session are never stored.
@@ -88,7 +112,7 @@ Logster does not redact:
 
 - Secrets in the path of a URL, such as `/password-reset/<token>`.
 - Secrets in a URL that is itself a param of the stored URL, such as `?return_to=%2Flogin%3Ftoken%3D<token>`.
-- Log messages and backtraces.
+- Log messages, exception messages and backtraces.
 - Data that your app adds with `Logster.add_to_env` or passes as `env`, such as the arguments of a background job.
 
 ### HTTP endpoint security

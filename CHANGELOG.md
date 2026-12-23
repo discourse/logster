@@ -2,6 +2,7 @@
 
 - Unreleased
 
+  - FEATURE: Store the class, the message and the causes of exceptions, and show them above the backtrace; messages logged while an exception is being handled include that exception, pass `exception: nil` to `add_with_opts` to leave it out
   - FIX: Redact params with a sensitive name, such as `api_key` or `token`, at every nesting level and in the query strings of the URL and the referer; apply the `config.filter_parameters` of Rails apps
   - FIX: Scrub requests that have no `rack.input`, which is optional since Rack 3.1; on servers that omit it, such as Falcon, Logster stored cookies and the `Authorization` header, or failed to store the error
   - FIX: Keep nested params instead of replacing them with `null`, and trim params that exceed `max_env_bytes` instead of dropping all of them

@@ -30,7 +30,8 @@ module Logster
                   :count,
                   :protected,
                   :first_timestamp,
-                  :env_buffer
+                  :env_buffer,
+                  :exceptions
     attr_reader :message, :env, :backtrace
 
     def initialize(severity, progname, message, timestamp = nil, key = nil, count: 1)
@@ -44,6 +45,7 @@ module Logster
       @protected = false
       @first_timestamp = nil
       @env_buffer = []
+      @exceptions = nil
     end
 
     def to_h(exclude_env: false)
@@ -59,6 +61,7 @@ module Logster
       }
 
       h[:first_timestamp] = @first_timestamp if @first_timestamp
+      h[:exceptions] = @exceptions if @exceptions
       h[:env] = @env unless exclude_env
 
       h
@@ -84,6 +87,7 @@ module Logster
       msg.count = parsed["count"]
       msg.protected = parsed["protected"]
       msg.first_timestamp = parsed["first_timestamp"]
+      msg.exceptions = parsed["exceptions"]
       msg
     end
 

@@ -73,16 +73,23 @@ module Logster
 
       # we want to get the backtrace as early as possible so that logster's
       # own methods don't show up as the first few frames in the backtrace
-      if !opts || !opts.key?(:backtrace)
-        opts ||= {}
-        backtrace = message.backtrace if message.kind_of?(::Exception)
-        backtrace ||= progname.backtrace if progname.kind_of?(::Exception)
+      opts = opts ? opts.dup : {}
+      exception = [opts[:exception], message, progname].find { |arg| ::Exception === arg }
+
+      if !opts.key?(:backtrace)
+        backtrace = exception&.backtrace
         if !backtrace
           backtrace = caller_locations
           backtrace.shift while backtrace.first.path.end_with?("/logger.rb")
         end
         backtrace = backtrace.join("\n")
         opts[:backtrace] = backtrace
+      end
+
+      if !opts.key?(:exception)
+        # `$!` is also set while the process exits normally
+        exception ||= $! if !(::SystemExit === $!)
+        opts[:exception] = exception if exception
       end
 
       notify_subscribers(severity, message, progname, opts, &block)
@@ -102,7 +109,6 @@ module Logster
 
       message = formatter.call(severity, Time.now, progname, message) if formatter
 
-      opts ||= {}
       opts[:env] ||= Thread.current[LOGSTER_ENV]
 
       report_to_store(severity, progname, message, opts)

@@ -8,6 +8,7 @@ import FaIcon from "@fortawesome/ember-fontawesome/components/fa-icon";
 import ActionsMenu from "client-app/components/actions-menu";
 import BackTrace from "client-app/components/back-trace";
 import EnvTab from "client-app/components/env-tab";
+import ExceptionChain from "client-app/components/exception-chain";
 import Preload from "client-app/lib/preload";
 
 const TABS = [
@@ -15,6 +16,19 @@ const TABS = [
   { name: "backtrace", hint: "show backtrace" },
   { name: "env", hint: "show environment" },
 ];
+
+function formatExceptions(exceptions) {
+  return exceptions
+    .map((exception, index) =>
+      [
+        `${index ? "Caused by " : ""}${exception.class}: ${exception.message}`,
+        exception.backtrace,
+      ]
+        .filter(Boolean)
+        .join("\n")
+    )
+    .join("\n\n");
+}
 
 export default class MessageInfo extends Component {
   @tracked copyState = "idle";
@@ -130,6 +144,9 @@ export default class MessageInfo extends Component {
       ? `Message (${currentMessage.count} copies reported)`
       : "Message";
     const message = `${header}\n\n${currentMessage.message}`;
+    const exceptions = currentMessage.exceptions
+      ? `Exceptions\n\n${formatExceptions(currentMessage.exceptions)}`
+      : "";
     const backtrace = `Backtrace\n\n${currentMessage.backtrace}`;
     const env = currentMessage.env;
     const httpHosts = Array.isArray(env)
@@ -138,7 +155,9 @@ export default class MessageInfo extends Component {
         )
       : env?.HTTP_HOST;
     const envText = httpHosts ? `Env\n\nHTTP HOSTS: ${httpHosts}` : "";
-    const text = [message, backtrace, envText].filter(Boolean).join("\n\n");
+    const text = [message, exceptions, backtrace, envText]
+      .filter(Boolean)
+      .join("\n\n");
 
     try {
       await this.writeToClipboard(text);
@@ -270,6 +289,16 @@ export default class MessageInfo extends Component {
         <div
           class="content backtrace {{if (eq this.selectedTab 'backtrace') 'active'}}"
         >
+          {{#if @currentMessage.exceptions}}
+            {{#if @showTitle}}<h3>Exceptions</h3>{{/if}}
+            <ExceptionChain
+              @exceptions={{@currentMessage.exceptions}}
+              @env={{@currentMessage.env}}
+            />
+            {{#unless @showTitle}}
+              <div class="exceptions-backtrace-title">Backtrace</div>
+            {{/unless}}
+          {{/if}}
           {{#if @showTitle}}<h3>Backtrace</h3>{{/if}}
           <pre><BackTrace
               class="backtrace"

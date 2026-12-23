@@ -197,6 +197,10 @@ module Logster
         end
       end
 
+      # split now, the size limit shortens the paths of the message's backtrace
+      exception = opts[:exception] if ::Exception === opts[:exception]
+      enclosing_backtrace = message.backtrace.split("\n") if exception
+
       similar = nil
 
       if Logster.config.allow_grouping
@@ -212,6 +216,7 @@ module Logster
       message.apply_env_size_limit(Logster.config.max_env_bytes)
       saved = true
       if similar
+        similar.exceptions ||= ExceptionChain.describe(exception, enclosing_backtrace) if exception
         similar.merge_similar_message(message)
         replace_and_bump(similar)
         similar
@@ -220,6 +225,7 @@ module Logster
           Logster.config.maximum_message_size_bytes,
           gems_dir: Logster.config.gems_dir,
         )
+        message.exceptions = ExceptionChain.describe(exception, enclosing_backtrace) if exception
         saved = save(message)
         message
       end

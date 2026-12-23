@@ -204,6 +204,10 @@ module("Integration | Component | message-info", function (hooks) {
       backtrace,
       message: messageTitle,
       env: { HTTP_HOST: "forum.example.com" },
+      exceptions: [
+        { class: "PublishError", message: "could not publish" },
+        { class: "ConnectionLost", message: "gone", backtrace: "a.rb:1" },
+      ],
     });
     this.setProperties({ currentMessage, noop: () => {} });
 
@@ -219,6 +223,16 @@ module("Integration | Component | message-info", function (hooks) {
       await click("button.copy");
 
       assert.true(writeText.calledOnce);
+      assert.strictEqual(
+        writeText.firstCall.args[0],
+        [
+          `Message\n\n${messageTitle}`,
+          "Exceptions\n\nPublishError: could not publish",
+          "Caused by ConnectionLost: gone\na.rb:1",
+          `Backtrace\n\n${backtrace}`,
+          "Env\n\nHTTP HOSTS: forum.example.com",
+        ].join("\n\n")
+      );
       assert.dom("button.copy").hasText("Copied!");
       assert.dom("button.copy").hasClass("copied");
 
