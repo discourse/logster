@@ -72,6 +72,24 @@ module("Unit | Model | message collection", function () {
     assert.deepEqual(updated.events[2], event(1));
   });
 
+  test("keeps the viewed event and the matching events during a search", async function (assert) {
+    const event = (time) => ({ time });
+    const old = Message.create({ key: "a", env: [event(3), event(2), event(1)] });
+    const matching = [event(4), event(3), event(2), event(1)];
+    const updated = Message.create({ key: "a", env: matching });
+    const loadEnv = sinon.stub(updated, "loadEnv").resolves([]);
+    const collection = MessageCollection.create();
+    collection.selectRow(old);
+    collection.envChanged(1);
+
+    collection.selectRow(updated);
+    await settled();
+
+    assert.true(loadEnv.notCalled, "the server already sent the matching events");
+    assert.deepEqual(updated.events, matching);
+    assert.deepEqual(updated.events[collection.currentEnvPosition], event(2));
+  });
+
   test("starts at the latest event of another message", function (assert) {
     const collection = MessageCollection.create();
     collection.selectRow(Message.create({ key: "a", env: [{ a: 1 }, { a: 2 }] }));

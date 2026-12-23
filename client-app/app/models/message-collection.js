@@ -103,9 +103,13 @@ export default class MessageCollection extends EmberObject {
       message !== previousMessage &&
       message.key === previousMessage?.key
     ) {
-      // the message occurred again: keep showing its events until the new ones load
-      message.env ||= previousMessage.env;
-      this.fetchEnv();
+      if (message.env) {
+        this.keepViewedEvent(previousMessage.events);
+      } else {
+        // show the old events until the new ones load
+        message.env = previousMessage.env;
+        this.fetchEnv();
+      }
     } else {
       this.set("currentEnvPosition", 0);
       this.fetchMissingEnv();
@@ -125,6 +129,20 @@ export default class MessageCollection extends EmberObject {
     this.set("currentEnvPosition", newPosition);
   }
 
+  // New events come first in the list, so the viewed one has a new position.
+  keepViewedEvent(previousEvents) {
+    const position = this.currentEnvPosition;
+    if (position === 0) {
+      return;
+    }
+
+    const viewed = JSON.stringify(previousEvents[position]);
+    const newPosition = this.currentMessage.events.findIndex(
+      (event) => JSON.stringify(event) === viewed
+    );
+    this.set("currentEnvPosition", Math.max(0, newPosition));
+  }
+
   fetchMissingEnv() {
     if (this.currentMessage && !this.currentMessage.env) {
       return this.fetchEnv();
@@ -137,16 +155,11 @@ export default class MessageCollection extends EmberObject {
 
     try {
       const env = await message.loadEnv();
-      const position = this.currentEnvPosition;
-      const viewed = JSON.stringify(message.events[position]);
+      const previousEvents = message.events;
       message.set("env", env);
 
-      // new events move the older ones down the list, stay on the one being viewed
-      if (message === this.currentMessage && position > 0) {
-        const newPosition = message.events.findIndex(
-          (event) => JSON.stringify(event) === viewed
-        );
-        this.set("currentEnvPosition", Math.max(0, newPosition));
+      if (message === this.currentMessage) {
+        this.keepViewedEvent(previousEvents);
       }
     } finally {
       if (message === this.currentMessage) {
