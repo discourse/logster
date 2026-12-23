@@ -1,6 +1,6 @@
 import { module, test } from "qunit";
 import { setupRenderingTest } from "ember-qunit";
-import { click, findAll, render } from "@ember/test-helpers";
+import { click, findAll, render, settled } from "@ember/test-helpers";
 import { hbs } from "ember-cli-htmlbars";
 import Message from "client-app/models/message";
 
@@ -13,7 +13,7 @@ const CONNECTION_LOST = {
 };
 
 function text(element) {
-  return element.innerText.trim().replace(/\s*\n\s*/g, "\n");
+  return element.innerText.trim().replace(/\s+/g, " ");
 }
 
 module("Integration | Component | message-backtrace", function (hooks) {
@@ -39,9 +39,9 @@ module("Integration | Component | message-backtrace", function (hooks) {
     await renderMessage(this, { exceptions: [PUBLISH_ERROR, CONNECTION_LOST] });
 
     const cause =
-      "Caused by ConnectionLost\nconnection lost\n<b>line 2</b>\napp/a.rb:1:in 'connect'\napp/b.rb:2:in 'publish'\nthen the same 57 lines as PublishError";
+      "Caused by ConnectionLost Original error connection lost <b>line 2</b> app/a.rb:1:in 'connect' app/b.rb:2:in 'publish' then the same 57 lines as PublishError";
     assert.deepEqual(findAll(".trace").map(text), [
-      `PublishError\ncould not publish\napp/c.rb:3:in 'run'\n${cause}`,
+      `PublishError could not publish app/c.rb:3:in 'run' ${cause}`,
       cause,
     ]);
     assert.dom(".trace .trace").exists({ count: 1 });
@@ -61,15 +61,12 @@ module("Integration | Component | message-backtrace", function (hooks) {
       ],
     });
 
-    assert.deepEqual(
-      findAll(".trace-heading").map((heading) => heading.innerText.trim()),
-      [
-        "Logged from",
-        "While handling PublishError",
-        "Caused by ConnectionLost",
-      ]
-    );
-    assert.dom("details summary").hasText("3 library lines");
+    assert.deepEqual(findAll(".trace-heading").map(text), [
+      "Logged from",
+      "While handling PublishError",
+      "Caused by ConnectionLost Original error",
+    ]);
+    assert.dom(".backtrace-fold summary").hasText("3 library lines");
     assert.dom(".trace .trace .trace").exists({ count: 1 });
   });
 
@@ -102,10 +99,59 @@ module("Integration | Component | message-backtrace", function (hooks) {
       ],
     });
     assert.deepEqual(
-      findAll(".trace-heading").map((heading) => heading.innerText.trim()),
-      ["PublishError", "Caused by ConnectionLost"],
+      findAll(".trace-heading").map(text),
+      ["PublishError", "Caused by ConnectionLost Original error"],
       "a tree names all its exceptions"
     );
+  });
+
+  test("only opens the first and the last exception of a long chain", async function (assert) {
+    const chain = (length) =>
+      Array.from({ length }, (_, i) => ({
+        class: `Error${i}`,
+        message: `step ${i}`,
+      }));
+    const openTraces = () =>
+      findAll(".trace > details[open] > summary .exception-class").map(text);
+
+    await renderMessage(this, { key: "a", exceptions: chain(3) });
+    assert.deepEqual(openTraces(), ["Error0", "Error1", "Error2"]);
+
+    this.set(
+      "message",
+      Message.create({ key: "b", message: "failed", exceptions: chain(5) })
+    );
+    await settled();
+    assert.deepEqual(openTraces(), ["Error0", "Error4"]);
+    assert.strictEqual(
+      text(findAll(".trace-heading")[1]),
+      "Caused by Error1 step 1"
+    );
+    assert.dom(".trace-origin").exists({ count: 1 });
+
+    await click(findAll(".trace-heading")[1]);
+    assert.deepEqual(openTraces(), ["Error0", "Error1", "Error4"]);
+
+    this.set(
+      "message",
+      Message.create({ key: "c", message: "failed", exceptions: chain(5) })
+    );
+    await settled();
+    assert.deepEqual(openTraces(), ["Error0", "Error4"], "another message");
+
+    await click(".segmented button:last-child");
+    assert.strictEqual(openTraces().length, 5, "all lines opens everything");
+  });
+
+  test("says when older causes may be missing", async function (assert) {
+    await renderMessage(this, {
+      exceptions: Array.from({ length: 10 }, () => PUBLISH_ERROR),
+    });
+
+    assert.dom(".trace-origin").doesNotExist();
+    assert
+      .dom(".message-backtrace > .placeholder")
+      .hasText("Only the first 10 exceptions of a chain are stored.");
   });
 
   test("only shows the backtrace of messages without exceptions", async function (assert) {

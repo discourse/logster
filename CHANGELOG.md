@@ -2,7 +2,7 @@
 
 - Unreleased
 
-  - FEATURE: Store the class, the message and the causes of exceptions, and show them as a tree, each above its cause and with its own backtrace; messages logged while an exception is being handled include that exception, pass `exception: nil` to `add_with_opts` to leave it out
+  - FEATURE: Store the class, the message and the causes of exceptions, and show them as a tree, each above its cause and with its own backtrace, long chains only open the first and the last one; messages logged while an exception is being handled include that exception, pass `exception: nil` to `add_with_opts` to leave it out
   - UX: Show the message, its backtrace and its environment in one panel instead of three tabs; for messages that occurred several times, pick an event by its time and request, and see how often each version, server, site and URL occurs
   - UX: Refresh the look of the viewer, in light and dark mode and on phones; backtraces fold the lines of libraries and link file names to GitHub, choose "All lines" to unfold them
   - UX: Use the full width for the list of messages, show the number of events next to the message, and tell its first line from the lines that follow

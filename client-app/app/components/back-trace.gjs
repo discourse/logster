@@ -44,6 +44,7 @@ export default class BackTrace extends Component {
           {{#each run.lines as |line|}}<BacktraceLine @line={{line}} />{{/each}}
         {{/if}}
       {{/each}}
+      {{yield}}
     </div>
   </template>
 }

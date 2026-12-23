@@ -415,6 +415,7 @@ body.mobile #bottom-panel {
 .nav-controls > *,
 .event-tag-value,
 .backtrace-fold summary,
+.trace-heading,
 .line-file {
   &:focus-visible {
     outline: 2px solid var(--accent);
@@ -837,12 +838,77 @@ body.mobile #bottom-panel {
   border-bottom-left-radius: 6px;
 }
 
+/* below a closed parent */
+.trace:has(> details:not([open])) > .trace-tree > .trace {
+  margin-top: 3px;
+}
+
+.trace:has(> details:not([open])) > .trace-tree > .trace::before {
+  top: -6px;
+  height: 16px;
+}
+
 .trace-heading {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   line-height: 20px;
 }
 
+summary.trace-heading {
+  list-style: none;
+  cursor: pointer;
+}
+
+summary.trace-heading::-webkit-details-marker {
+  display: none;
+}
+
+summary.trace-heading::before {
+  content: "";
+  border: 4px solid transparent;
+  border-right-width: 0;
+  border-left: 5px solid var(--muted);
+}
+
+details[open] > summary.trace-heading::before {
+  transform: rotate(90deg);
+}
+
+summary.trace-heading:hover::before {
+  border-left-color: var(--accent);
+}
+
 .trace-label {
+  flex: none;
   color: var(--muted);
+}
+
+.trace-tree + .placeholder {
+  margin-top: 8px;
+}
+
+.trace-origin {
+  flex: none;
+  padding: 0 7px;
+  border-radius: 9px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.trace-preview {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+details[open] > .trace-heading .trace-preview {
+  display: none;
 }
 
 .exception-class {
@@ -928,8 +994,9 @@ a.line-file:hover {
 }
 
 .trace-shared {
-  margin-top: 4px;
+  padding: 2px 10px;
   color: var(--muted);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 .nav-controls {
@@ -1199,7 +1266,7 @@ a.line-file:hover {
 
   .trace .trace::before {
     left: -11px;
-    width: 7px;
+    width: 6px;
   }
 
   .event-breakdown,
